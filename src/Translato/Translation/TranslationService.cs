@@ -1,0 +1,166 @@
+﻿using Translato.Core;
+
+namespace Translato.Translation;
+
+public sealed class TranslationOutcome
+{
+    public required string[] Texts { get; init; }
+    public required bool[] Failed { get; init; }
+    public string? Error { get; init; }
+    public string ProviderName { get; init; } = "";
+}
+
+public sealed class TranslationService
+{
+    private readonly Dictionary<(string Provider, string Src, string Tgt, string Text), string> _cache = new();
+    private readonly object _gate = new();
+
+    public static string ModelFor(AppSettings s, ProviderInfo p) =>
+        s.Models.TryGetValue(p.Id, out var m) && !string.IsNullOrWhiteSpace(m) ? m : p.DefaultModel ?? "";
+
+    public static string UrlFor(AppSettings s, ProviderInfo p) => p.Id switch
+    {
+        "libre" => string.IsNullOrWhiteSpace(s.LibreUrl) ? p.DefaultUrl! : s.LibreUrl,
+        "ollama" => string.IsNullOrWhiteSpace(s.OllamaUrl) ? p.DefaultUrl! : s.OllamaUrl,
+        "custom" => string.IsNullOrWhiteSpace(s.CustomUrl) ? p.DefaultUrl! : s.CustomUrl,
+        _ => p.DefaultUrl ?? "",
+    };
+
+    public static ITranslator Create(string providerId, AppSettings s)
+    {
+        var p = ProviderCatalog.Get(providerId);
+        var key = p.Has(ProviderFields.Key) ? Secrets.Load(p.Id) : null;
+        if (p.NeedsKey && string.IsNullOrWhiteSpace(key))
+            throw new TranslationException(Loc.F("err.noKey", p.Name));
+        var model = ModelFor(s, p);
+        return p.Id switch
+        {
+            "deepl" => new DeepLTranslator(key!),
+            "azure" => new AzureTranslator(key!, s.AzureRegion),
+            "google" => new GoogleCloudTranslator(key!),
+            "libre" => new LibreTranslator(UrlFor(s, p), key),
+            "openai" => new OpenAiCompatibleTranslator("https://api.openai.com/v1", key, model),
+            "openrouter" => new OpenAiCompatibleTranslator("https://openrouter.ai/api/v1", key, model, openRouter: true),
+            "ollama" => new OpenAiCompatibleTranslator(UrlFor(s, p).TrimEnd('/') + "/v1", null, model),
+            "custom" => new OpenAiCompatibleTranslator(UrlFor(s, p), key, model),
+            "anthropic" => new AnthropicTranslator(key!, model),
+            "gemini" => new GeminiTranslator(key!, model),
+            _ => new MyMemoryTranslator(s.MyMemoryEmail),
+        };
+    }
+
+    public static bool HasFallback(string providerId) => providerId is not ("mymemory" or "ollama" or "custom" or "libre");
+
+    public void ClearCache()
+    {
+        lock (_gate) _cache.Clear();
+    }
+
+    private static readonly int? FakeDelay =
+        int.TryParse(Environment.GetEnvironmentVariable("TRANSLATO_FAKE_TRANSLATE"), out var ms) ? Math.Max(0, ms) : null;
+
+    public async Task<TranslationOutcome> TranslateAsync(IReadOnlyList<string> texts, string src, string tgt, CancellationToken ct)
+    {
+        if (FakeDelay is { } delay)
+        {
+            await Task.Delay(delay, ct);
+            return new TranslationOutcome
+            {
+                Texts = texts.Select(t => $"[{tgt}] {t}").ToArray(), Failed = new bool[texts.Count], ProviderName = "fake",
+            };
+        }
+        var s = SettingsStore.Current;
+        var provider = ProviderCatalog.Get(s.Provider);
+        var result = new string[texts.Count];
+        var failed = new bool[texts.Count];
+        string? error = null;
+
+        var todo = new List<string>();
+        lock (_gate)
+        {
+            for (int i = 0; i < texts.Count; i++)
+            {
+                if (_cache.TryGetValue((provider.Id, src, tgt, texts[i]), out var hit)) result[i] = hit;
+                else if (!todo.Contains(texts[i])) todo.Add(texts[i]);
+            }
+        }
+
+        if (todo.Count > 0)
+        {
+            string[]? done = null;
+            string usedProvider = provider.Id;
+            try
+            {
+                done = await Create(provider.Id, s).TranslateAsync(todo, src, tgt, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                error = $"{provider.Name}: {Describe(e)}";
+                Log.Write(error);
+                if (s.FallbackToFree && HasFallback(provider.Id))
+                {
+                    try
+                    {
+                        done = await new MyMemoryTranslator(s.MyMemoryEmail).TranslateAsync(todo, src, tgt, ct);
+                        usedProvider = "mymemory";
+                        error += Loc.T("err.usedFallback");
+                    }
+                    catch (Exception e2) when (e2 is not OperationCanceledException || !ct.IsCancellationRequested)
+                    {
+                        error += $"; MyMemory: {Describe(e2)}";
+                    }
+                }
+            }
+
+            var map = new Dictionary<string, string>();
+            if (done != null && done.Length != todo.Count)
+            {
+                error = $"{provider.Name}: {Loc.T("err.countMismatch")}";
+                Log.Write($"{error} ({done.Length} / {todo.Count})");
+            }
+            else if (done != null)
+            {
+                for (int k = 0; k < todo.Count; k++) map[todo[k]] = done[k];
+                if (usedProvider == provider.Id)
+                    lock (_gate)
+                    {
+                        if (_cache.Count > 3000) _cache.Clear();
+                        foreach (var (t, tr) in map) _cache[(provider.Id, src, tgt, t)] = tr;
+                    }
+            }
+            for (int i = 0; i < texts.Count; i++)
+            {
+                if (result[i] != null) continue;
+                if (map.TryGetValue(texts[i], out var tr)) result[i] = tr;
+                else
+                {
+                    result[i] = texts[i];
+                    failed[i] = true;
+                }
+            }
+        }
+
+        return new TranslationOutcome { Texts = result, Failed = failed, Error = error, ProviderName = provider.Name };
+    }
+
+    public static async Task<string> TestAsync(string providerId, CancellationToken ct)
+    {
+        var s = SettingsStore.Current;
+        var tgt = s.TargetLang == "en" ? "ru" : s.TargetLang;
+        var res = await Create(providerId, s).TranslateAsync(["Hello! The game has been saved."], "en", tgt, ct);
+        return res[0];
+    }
+
+    public static string Describe(Exception e) => Secrets.Redact(e switch
+    {
+        TranslationException t => t.Message,
+        TaskCanceledException => Loc.T("err.timeout"),
+        HttpRequestException { InnerException: System.Net.Sockets.SocketException
+        {
+            SocketErrorCode: System.Net.Sockets.SocketError.ConnectionRefused or System.Net.Sockets.SocketError.HostNotFound
+                or System.Net.Sockets.SocketError.NoData
+        } } => Loc.T("err.refused"),
+        HttpRequestException h => Loc.F("err.network", h.Message),
+        _ => e.Message,
+    });
+}

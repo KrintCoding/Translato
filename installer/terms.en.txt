@@ -1,0 +1,38 @@
+﻿TRANSLATO: TERMS OF USE AND PRIVACY
+
+Translato is free, open-source software that translates text on your screen. It recognizes the text and draws the translation over the original.
+
+1. WHAT DATA IS PROCESSED
+
+- Screenshots and text recognition. Screenshots of the screen area being translated are processed only on your computer, by the recognition built into Translato or, if you choose it, the one built into Windows. Screenshots are kept in memory only. They are never saved or sent anywhere.
+
+- Recognized text. It is sent to the translation service you choose in the app. The default is MyMemory (Translated S.r.l.). You can also choose DeepL, Microsoft, Google, OpenAI, Anthropic, Google Gemini, OpenRouter, LibreTranslate, Ollama or your own server. If a cloud service fails and "Fallback translation" is on (default), the text is sent to MyMemory instead. LibreTranslate, Ollama and custom servers have no fallback. Each service has its own data policy. For example, MyMemory stores submitted text in its translation memory. Don't send text through online services that you wouldn't want them to see. For such text, use Ollama, which runs on your computer.
+
+- Email address for MyMemory. It is optional. If you enter it, it is sent only to MyMemory, to raise the daily limit.
+
+- API keys. They are stored in Windows Credential Manager on this computer. Each key is sent only to the service it belongs to, over HTTPS. Plain HTTP is used only for a server on this computer.
+
+- Updates. The installed app asks GitHub (api.github.com) whether a new version is available shortly after it starts and then every 12 hours. GitHub sees your IP address and the app version. With automatic updates on (default), the app downloads the new installer from GitHub, checks its SHA-256 checksum and installs it the next time it starts. If Translato is installed for all users, it only tells you about the new version. The portable version doesn't check for updates.
+
+2. WHAT THE APP DOES NOT DO
+
+- It does not collect usage statistics or send telemetry.
+- It shows no ads.
+- It does not send data to the developers. There is no Translato server.
+
+3. WHAT IS STORED ON YOUR COMPUTER
+
+- Settings (including your MyMemory email), the error log and fonts you added are kept in %AppData%\Translato. They stay there after you uninstall the app. API keys are never written to the log.
+- Downloaded updates are kept in %LocalAppData%\Translato.Update and deleted after they are installed.
+- API keys stay in Windows Credential Manager after uninstall. Remove them in the app first, or in Credential Manager.
+- If you choose "Start Translato when Windows starts" or turn on "Start with Windows" in the app, an autostart entry is added to your user registry. You can turn it off in the app settings.
+
+4. LICENSE
+
+Translato is released under the GNU General Public License, version 3 or any later version. You may use, copy, share and modify it free of charge. If you distribute a modified version or a program based on Translato's code, you must release its source code under the same license and keep the copyright notices.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. THE AUTHORS ARE NOT LIABLE FOR ANY DAMAGES ARISING FROM ITS USE. Machine translation quality is not guaranteed.
+
+Translation services are third-party services. By using them through Translato, you accept their terms.
+
+The full GNU GPL text and the list of third-party components are in the LICENSE.txt and THIRD-PARTY-NOTICES.md files in the program folder.

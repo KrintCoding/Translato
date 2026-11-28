@@ -1,0 +1,123 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Translato.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Translato.Core"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Style="{StaticResource PageTitleStyle}" Text="{l:Tr K=set.title}" />
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+            <Grid>
+            <StackPanel MaxWidth="1000" HorizontalAlignment="Stretch" Padding="{StaticResource PagePadding}" Spacing="{StaticResource SettingsCardSpacing}">
+
+                <TextBlock
+                    Margin="1,0,0,6"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="{l:Tr K=set.section.appearance}" />
+                <controls:SettingsCard Header="{l:Tr K=set.language}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xF2B7;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        x:Name="LanguageBox"
+                        MinWidth="{StaticResource SettingsControlMinWidth}"
+                        SelectionChanged="Language_Changed" />
+                </controls:SettingsCard>
+                <controls:SettingsCard Header="{l:Tr K=set.theme}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        x:Name="ThemeBox"
+                        MinWidth="{StaticResource SettingsControlMinWidth}"
+                        SelectionChanged="Theme_Changed">
+                        <ComboBoxItem Content="{l:Tr K=set.theme.system}" Tag="system" />
+                        <ComboBoxItem Content="{l:Tr K=set.theme.light}" Tag="light" />
+                        <ComboBoxItem Content="{l:Tr K=set.theme.dark}" Tag="dark" />
+                    </ComboBox>
+                </controls:SettingsCard>
+
+                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=set.section.behavior}" />
+                <controls:SettingsCard Description="{l:Tr K=set.startup.desc}" Header="{l:Tr K=set.startup}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE768;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="StartupToggle" Toggled="Startup_Toggled" />
+                </controls:SettingsCard>
+                <controls:SettingsCard Description="{l:Tr K=set.tray.desc}" Header="{l:Tr K=set.tray}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE921;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="TrayToggle" Toggled="Tray_Toggled" />
+                </controls:SettingsCard>
+                <controls:SettingsCard Description="{l:Tr K=set.capture.desc}" Header="{l:Tr K=set.capture}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xED1A;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="CaptureToggle" Toggled="Capture_Toggled" />
+                </controls:SettingsCard>
+
+                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=set.section.about}" />
+                <controls:SettingsExpander x:Name="AboutExpander" Header="Translato">
+                    <controls:SettingsExpander.HeaderIcon>
+                        <BitmapIcon ShowAsMonochrome="False" UriSource="ms-appx:///Assets/AppIcon.png" />
+                    </controls:SettingsExpander.HeaderIcon>
+                    <controls:SettingsExpander.Items>
+                        <controls:SettingsCard HorizontalContentAlignment="Left" ContentAlignment="Left">
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{l:Tr K=set.about.text}"
+                                TextWrapping="Wrap" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard
+                            Click="OpenLicenses_Click"
+                            Description="{l:Tr K=set.credits.desc}"
+                            Header="{l:Tr K=set.credits}"
+                            IsClickEnabled="True">
+                            <controls:SettingsCard.ActionIcon>
+                                <FontIcon Glyph="&#xE8A7;" />
+                            </controls:SettingsCard.ActionIcon>
+                        </controls:SettingsCard>
+                        <controls:SettingsCard Header="{l:Tr K=set.mymemory}">
+                            <HyperlinkButton Content="{l:Tr K=set.mymemory.terms}" NavigateUri="https://mymemory.translated.net/terms-and-conditions" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard Description="{l:Tr K=set.autoUpdate.desc}" Header="{l:Tr K=set.autoUpdate}">
+                            <ToggleSwitch x:Name="AutoUpdateToggle" Toggled="AutoUpdate_Toggled" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Name="UpdateCard" Header="{l:Tr K=upd.title}">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <ProgressRing
+                                    x:Name="UpdateRing"
+                                    Width="20"
+                                    Height="20"
+                                    IsActive="False"
+                                    Visibility="Collapsed" />
+                                <Button
+                                    x:Name="UpdateButton"
+                                    Click="Update_Click"
+                                    Content="{l:Tr K=upd.check}" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                        <controls:SettingsCard
+                            Click="OpenData_Click"
+                            Description="{l:Tr K=set.dataFolder.desc}"
+                            Header="{l:Tr K=set.dataFolder}"
+                            IsClickEnabled="True">
+                            <controls:SettingsCard.ActionIcon>
+                                <FontIcon Glyph="&#xE8A7;" />
+                            </controls:SettingsCard.ActionIcon>
+                        </controls:SettingsCard>
+                    </controls:SettingsExpander.Items>
+                </controls:SettingsExpander>
+            </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

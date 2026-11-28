@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache OCR models
+        uses: actions/cache@v4
+        with:
+          path: src/Translato/OcrModels
+          key: ocr-models-${{ hashFiles('tools/get-ocr-models.ps1') }}
+
+      - name: Download OCR models
+        shell: pwsh
+        run: ./tools/get-ocr-models.ps1
+
+      - name: Version from tag
+        id: ver
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Bad tag: $env:TAG" }
+          $tag = $env:TAG.TrimStart('v')
+          $num = $tag.Split('-')[0]
+          echo "version=$num" >> $env:GITHUB_OUTPUT
+          echo "label=$tag" >> $env:GITHUB_OUTPUT
+          echo "prerelease=$(if ($tag.Contains('-')) { '--prerelease' } else { '' })" >> $env:GITHUB_OUTPUT
+
+      - name: Publish
+        shell: pwsh
+        run: >
+          dotnet publish src/Translato/Translato.csproj -c Release -r win-x64
+          -p:Platform=x64
+          -p:Version=${{ steps.ver.outputs.version }}
+          -p:RepositoryUrl=https://github.com/${{ github.repository }}
+          -o artifacts/publish
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Build installer
+        shell: pwsh
+        run: >
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q
+          /DAppVersion=${{ steps.ver.outputs.version }}
+          /DRepoUrl=https://github.com/${{ github.repository }}
+          installer/Translato.iss
+
+      - name: Portable zip
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/publish/* -DestinationPath "artifacts/installer/Translato-${{ steps.ver.outputs.version }}-Portable-x64.zip"
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: >
+          gh release create "$env:TAG" --draft ${{ steps.ver.outputs.prerelease }} --title "Translato ${{ steps.ver.outputs.label }}" --generate-notes
+          "artifacts/installer/Translato-${{ steps.ver.outputs.version }}-Setup.exe"
+          "artifacts/installer/Translato-${{ steps.ver.outputs.version }}-Portable-x64.zip"

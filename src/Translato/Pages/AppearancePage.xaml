@@ -1,0 +1,211 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Translato.Pages.AppearancePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Translato.Core"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Style="{StaticResource PageTitleStyle}" Text="{l:Tr K=look.title}" />
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+            <Grid>
+            <StackPanel MaxWidth="1000" HorizontalAlignment="Stretch" Padding="{StaticResource PagePadding}" Spacing="{StaticResource SettingsCardSpacing}">
+                <controls:SettingsCard
+                    HorizontalContentAlignment="Stretch"
+                    ContentAlignment="Vertical"
+                    Header="{l:Tr K=set.preview}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE7B3;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <Grid Margin="0,4,0,0" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="6">
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{l:Tr K=set.preview.original}" />
+                            <Border CornerRadius="8">
+                                <Image x:Name="PreviewOriginalImage" Stretch="Uniform" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{l:Tr K=set.preview.result}" />
+                            <Border CornerRadius="8">
+                                <Image x:Name="PreviewResultImage" Stretch="Uniform" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </controls:SettingsCard>
+
+                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=look.section.subtitles}" />
+                <controls:SettingsCard Header="{l:Tr K=set.style}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        x:Name="PresetBox"
+                        MinWidth="{StaticResource SettingsControlMinWidth}"
+                        SelectionChanged="Preset_Changed" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Description="{l:Tr K=set.fontSize.desc}" Header="{l:Tr K=set.fontSize}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8E9;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock
+                            x:Name="FontValue"
+                            MinWidth="40"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            TextAlignment="Right" />
+                        <Slider
+                            x:Name="FontSlider"
+                            Width="{StaticResource SettingsControlMinWidth}"
+                            AutomationProperties.Name="{l:Tr K=set.fontSize}"
+                            Maximum="150"
+                            Minimum="70"
+                            StepFrequency="5"
+                            ValueChanged="Style_Slider_Changed" />
+                    </StackPanel>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Description="{l:Tr K=font.desc}" Header="{l:Tr K=set.font}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D2;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox
+                            x:Name="FontBox"
+                            AutomationProperties.Name="{l:Tr K=set.font}"
+                            MinWidth="{StaticResource SettingsControlMinWidth}"
+                            MaxDropDownHeight="420"
+                            SelectionChanged="Font_Family_Changed" />
+                        <Button
+                            x:Name="AddFontButton"
+                            AutomationProperties.Name="{l:Tr K=font.add}"
+                            Click="AddFont_Click"
+                            ToolTipService.ToolTip="{l:Tr K=font.add}">
+                            <FontIcon FontSize="14" Glyph="&#xE710;" />
+                        </Button>
+                    </StackPanel>
+                </controls:SettingsCard>
+                <InfoBar
+                    x:Name="FontBar"
+                    IsClosable="True"
+                    Visibility="Collapsed" />
+
+                <controls:SettingsExpander
+                    x:Name="StyleExpander"
+                    Description="{l:Tr K=set.style.details.desc}"
+                    Header="{l:Tr K=set.style.details}">
+                    <controls:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xE771;" />
+                    </controls:SettingsExpander.HeaderIcon>
+                    <Button
+                        x:Name="ResetStyleButton"
+                        Click="ResetStyle_Click"
+                        Content="{l:Tr K=set.style.reset}" />
+                    <controls:SettingsExpander.Items>
+                        <controls:SettingsCard Header="{l:Tr K=set.bold}">
+                            <ToggleSwitch x:Name="BoldToggle" Toggled="Style_Toggle_Changed" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Name="TextColorCard" Header="{l:Tr K=set.textColor}" />
+                        <controls:SettingsCard x:Name="BackColorCard" Header="{l:Tr K=set.backColor}" />
+                        <controls:SettingsCard Header="{l:Tr K=set.opacity}">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock
+                                    x:Name="OpacityValue"
+                                    MinWidth="40"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextAlignment="Right" />
+                                <Slider
+                                    x:Name="OpacitySlider"
+                                    Width="{StaticResource SettingsControlMinWidth}"
+                                    AutomationProperties.Name="{l:Tr K=set.opacity}"
+                                    Maximum="100"
+                                    Minimum="0"
+                                    StepFrequency="5"
+                                    ValueChanged="Style_Slider_Changed" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                        <controls:SettingsCard Description="{l:Tr K=set.outline.desc}" Header="{l:Tr K=set.outline}">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock
+                                    x:Name="OutlineValue"
+                                    MinWidth="40"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextAlignment="Right" />
+                                <Slider
+                                    x:Name="OutlineSlider"
+                                    Width="{StaticResource SettingsControlMinWidth}"
+                                    AutomationProperties.Name="{l:Tr K=set.outline}"
+                                    Maximum="6"
+                                    Minimum="0"
+                                    StepFrequency="0.5"
+                                    ValueChanged="Style_Slider_Changed" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                        <controls:SettingsCard x:Name="OutlineColorCard" Header="{l:Tr K=set.outlineColor}" />
+                        <controls:SettingsCard Header="{l:Tr K=set.shadow}">
+                            <ToggleSwitch x:Name="ShadowToggle" Toggled="Style_Toggle_Changed" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard Header="{l:Tr K=set.corner}">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock
+                                    x:Name="CornerValue"
+                                    MinWidth="40"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextAlignment="Right" />
+                                <Slider
+                                    x:Name="CornerSlider"
+                                    Width="{StaticResource SettingsControlMinWidth}"
+                                    AutomationProperties.Name="{l:Tr K=set.corner}"
+                                    Maximum="16"
+                                    Minimum="0"
+                                    StepFrequency="1"
+                                    ValueChanged="Style_Slider_Changed" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                    </controls:SettingsExpander.Items>
+                </controls:SettingsExpander>
+
+                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=look.section.live}" />
+                <controls:SettingsCard Description="{l:Tr K=look.liveView.desc}" Header="{l:Tr K=look.liveView}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8FD;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        x:Name="LiveViewBox"
+                        MinWidth="{StaticResource SettingsControlMinWidth}"
+                        SelectionChanged="LiveView_Changed">
+                        <ComboBoxItem Content="{l:Tr K=look.liveView.overlay}" Tag="overlay" />
+                        <ComboBoxItem Content="{l:Tr K=look.liveView.panel}" Tag="panel" />
+                    </ComboBox>
+                </controls:SettingsCard>
+                <controls:SettingsCard Description="{l:Tr K=look.frame.desc}" Header="{l:Tr K=look.frame}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE718;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="FrameToggle" Toggled="Frame_Toggled" />
+                </controls:SettingsCard>
+            </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

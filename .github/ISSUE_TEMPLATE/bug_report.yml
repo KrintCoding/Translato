@@ -1,0 +1,65 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. You can write in English, Russian or Ukrainian.
+        Please don't include API keys, email addresses or screenshots with private information.
+  - type: input
+    id: version
+    attributes:
+      label: Translato version
+      description: Settings → About
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: "Run `winver` to see it"
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: dropdown
+    id: ocr
+    attributes:
+      label: Recognition engine
+      options:
+        - Built-in (PaddleOCR)
+        - Windows OCR
+        - Not sure
+  - type: input
+    id: service
+    attributes:
+      label: Translation service
+      placeholder: "MyMemory, DeepL, Ollama…"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Press F8 and select …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error log
+      description: "Relevant lines from %AppData%\Translato\error.log (API keys are masked in it)"
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: A screenshot of the area you translated often helps.

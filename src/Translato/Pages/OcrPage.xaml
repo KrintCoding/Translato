@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Translato.Pages.OcrPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Translato.Core"
+    xmlns:local="using:Translato.Pages"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Style="{StaticResource PageTitleStyle}" Text="{l:Tr K=ocr.title}" />
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+            <Grid>
+            <StackPanel MaxWidth="1000" HorizontalAlignment="Stretch" Padding="{StaticResource PagePadding}" Spacing="{StaticResource SettingsCardSpacing}">
+
+                <InfoBar
+                    x:Name="MissingBar"
+                    Title="{l:Tr K=ocr.missing.title}"
+                    Margin="0,0,0,4"
+                    IsClosable="False"
+                    Severity="Warning">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="MissingInstall" Click="MissingInstall_Click" Content="{l:Tr K=ocr.install}" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
+                <InfoBar
+                    x:Name="InstallBar"
+                    Margin="0,0,0,4"
+                    IsOpen="False" />
+
+                <controls:SettingsCard x:Name="EngineCard" Header="{l:Tr K=ocr.engine}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8AC;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox x:Name="EngineBox" MinWidth="200" SelectionChanged="Engine_Changed">
+                        <ComboBoxItem Content="{l:Tr K=ocr.engine.builtin}" Tag="builtin" />
+                        <ComboBoxItem Content="Windows OCR" Tag="windows" />
+                    </ComboBox>
+                </controls:SettingsCard>
+
+                <StackPanel x:Name="BuiltinSection" Spacing="{StaticResource SettingsCardSpacing}">
+                    <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=ocr.section.languages}" />
+                    <controls:SettingsExpander
+                        x:Name="BuiltinExpander"
+                        Description="{l:Tr K=ocr.builtin.languages.desc}"
+                        Header="{l:Tr K=ocr.languages}">
+                        <controls:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xF2B7;" />
+                        </controls:SettingsExpander.HeaderIcon>
+                        <TextBlock
+                            x:Name="BuiltinCount"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <controls:SettingsExpander.ItemTemplate>
+                            <DataTemplate x:DataType="local:BuiltinLanguageItem">
+                                <controls:SettingsCard Header="{x:Bind Name}">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind Code}" />
+                                </controls:SettingsCard>
+                            </DataTemplate>
+                        </controls:SettingsExpander.ItemTemplate>
+                    </controls:SettingsExpander>
+                </StackPanel>
+
+                <StackPanel x:Name="WindowsSection" Spacing="{StaticResource SettingsCardSpacing}">
+                <controls:SettingsCard Description="{l:Tr K=ocr.upscale.desc}" Header="{l:Tr K=ocr.upscale}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE71E;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="UpscaleToggle" Toggled="Upscale_Toggled" />
+                </controls:SettingsCard>
+                <controls:SettingsCard Description="{l:Tr K=ocr.enhance.desc}" Header="{l:Tr K=ocr.enhance}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE706;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="EnhanceToggle" Toggled="Enhance_Toggled" />
+                </controls:SettingsCard>
+
+                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=ocr.section.languages}" />
+                <controls:SettingsExpander
+                    x:Name="LanguagesExpander"
+                    Header="{l:Tr K=ocr.languages}"
+                    IsExpanded="True">
+                    <controls:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xF2B7;" />
+                    </controls:SettingsExpander.HeaderIcon>
+                    <TextBlock
+                        x:Name="LanguagesCount"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <controls:SettingsExpander.ItemTemplate>
+                        <DataTemplate x:DataType="local:OcrLanguageItem">
+                            <controls:SettingsCard Header="{x:Bind Name}">
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind Tag}" />
+                                    <Button
+                                        Click="Remove_Click"
+                                        Content="{l:Tr K=common.delete}"
+                                        IsEnabled="{x:Bind CanRemove}"
+                                        Tag="{x:Bind Pack}"
+                                        ToolTipService.ToolTip="{x:Bind RemoveTip}" />
+                                </StackPanel>
+                            </controls:SettingsCard>
+                        </DataTemplate>
+                    </controls:SettingsExpander.ItemTemplate>
+                </controls:SettingsExpander>
+
+                <controls:SettingsCard
+                    x:Name="AddCard"
+                    Description="{l:Tr K=ocr.add.desc}"
+                    Header="{l:Tr K=ocr.add}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE710;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ProgressRing
+                            x:Name="InstallRing"
+                            Width="20"
+                            Height="20"
+                            IsActive="False"
+                            Visibility="Collapsed" />
+                        <ComboBox
+                            x:Name="AddCombo"
+                            MinWidth="200"
+                            PlaceholderText="{l:Tr K=ocr.pick}"
+                            SelectionChanged="AddCombo_SelectionChanged" />
+                        <Button
+                            x:Name="InstallButton"
+                            Click="Install_Click"
+                            Content="{l:Tr K=ocr.install}"
+                            IsEnabled="False"
+                            Style="{StaticResource AccentButtonStyle}" />
+                    </StackPanel>
+                </controls:SettingsCard>
+                </StackPanel>
+            </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

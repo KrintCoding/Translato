@@ -1,0 +1,20 @@
+name: Idea or question
+description: Suggest a feature or ask how something works
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English, Russian or Ukrainian. Please check the FAQ in the README first.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea or question
+      description: What do you want to do, and what gets in the way now?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Example
+      description: A game, app or screenshot where this would help.

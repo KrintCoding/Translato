@@ -1,0 +1,49 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache OCR models
+        uses: actions/cache@v4
+        with:
+          path: src/Translato/OcrModels
+          key: ocr-models-${{ hashFiles('tools/get-ocr-models.ps1') }}
+
+      - name: Download OCR models
+        shell: pwsh
+        run: ./tools/get-ocr-models.ps1
+
+      - name: Build app
+        run: dotnet build src/Translato/Translato.csproj -c Release -p:Platform=x64
+
+      - name: Build smoke tests
+        run: dotnet build tools/Translato.Smoke -c Release
+
+      - name: Self-tests
+        run: dotnet run --project tools/Translato.Smoke -c Release --no-build -- --selftest
+
+      - name: Run smoke suite
+        continue-on-error: true
+        run: dotnet run --project tools/Translato.Smoke -c Release --no-build -- --suite artifacts/suite --fake
+
+      - name: Upload smoke images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-suite
+          path: artifacts/suite

@@ -1,0 +1,316 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Translato.Core;
+
+public enum TextAlign { Left, Center, Right }
+
+public sealed class TextBlock
+{
+    public string Text = "";
+    public double X0, Y0, X1, Y1;
+    public double LineHeight;
+    public int Lines = 1;
+
+    public double FontHeight;
+    public TextAlign Align = TextAlign.Left;
+    public double RoomRight, RoomLeft, RoomDown;
+
+    public System.Drawing.Color? SampledBack, SampledFore;
+
+    public string Translation = "";
+    public bool Failed;
+
+    public double Width => X1 - X0;
+    public double Height => Y1 - Y0;
+    public double CenterX => (X0 + X1) / 2;
+    public double CenterY => (Y0 + Y1) / 2;
+}
+
+public static partial class TextLayout
+{
+    private sealed class Line
+    {
+        public string Text = "";
+        public double X0, Y0, X1, Y1;
+        public double H => Y1 - Y0;
+        public double W => X1 - X0;
+        public double Est => EstimateFontHeight(Text, H);
+    }
+
+    private sealed class Group
+    {
+        public readonly List<string> Texts = [];
+        public readonly List<double> Heights = [];
+        public readonly List<double> Ests = [];
+        public double X0, Y0, X1, Y1, H;
+        public Line Last = null!;
+    }
+
+    public readonly record struct Word(string Text, double X0, double Y0, double X1, double Y1);
+
+    public static List<TextBlock> BuildBlocks(IEnumerable<List<Word>> ocrLines, bool noSpaces)
+    {
+        var lines = new List<Line>();
+        foreach (var words in ocrLines)
+        {
+            if (words.Count == 0) continue;
+            var sorted = words.OrderBy(w => w.X0).ToList();
+            double lineH = sorted.Max(w => w.Y1 - w.Y0);
+            Line? cur = null;
+            var sb = new StringBuilder();
+            foreach (var w in sorted)
+            {
+                if (cur != null && w.X0 - cur.X1 > 1.1 * lineH)
+                {
+                    cur.Text = sb.ToString();
+                    lines.Add(cur);
+                    cur = null;
+                    sb.Clear();
+                }
+                if (cur == null)
+                {
+                    cur = new Line { X0 = w.X0, Y0 = w.Y0, X1 = w.X1, Y1 = w.Y1 };
+                }
+                else
+                {
+                    if (!noSpaces) sb.Append(' ');
+                    cur.X1 = Math.Max(cur.X1, w.X1);
+                    cur.Y0 = Math.Min(cur.Y0, w.Y0);
+                    cur.Y1 = Math.Max(cur.Y1, w.Y1);
+                }
+                sb.Append(w.Text);
+            }
+            if (cur != null)
+            {
+                cur.Text = sb.ToString();
+                lines.Add(cur);
+            }
+        }
+        return GroupLines(lines.Where(l => l.Text.Trim().Length > 0).ToList(), noSpaces);
+    }
+
+    [GeneratedRegex(@"^\s*([•·●▪■◆►▶\-–—*]|\[|\(?\d{1,3}[.)]\s|[A-Za-z][.)]\s)")]
+    private static partial Regex ItemStart();
+
+    [GeneratedRegex(@"[.!?…:;。！？]['""»”’)\]]*$")]
+    private static partial Regex SentenceEnd();
+
+    private static bool ContinuesParagraph(Group g, Line ln, bool noSpaces)
+    {
+        var last = g.Last;
+        double gap = ln.Y0 - last.Y1;
+        if (gap < -0.3 * g.H || gap > 0.8 * g.H) return false;
+        double ratio = ln.H / Math.Max(1.0, g.H);
+        if (ratio < 0.7 || ratio > 1.4) return false;
+        bool leftAligned = Math.Abs(ln.X0 - last.X0) <= 1.5 * g.H;
+        bool centered = Math.Abs((ln.X0 + ln.X1) / 2 - (last.X0 + last.X1) / 2) <= 1.5 * g.H;
+        if (!leftAligned && !centered) return false;
+
+        if (ItemStart().IsMatch(ln.Text)) return false;
+
+        bool longEnough = noSpaces ? last.Text.Length >= 8 : last.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 4;
+        if (!longEnough) return false;
+
+        if (last.W < 0.6 * ln.W) return false;
+
+        double width = Math.Max(g.X1 - g.X0, ln.W);
+        var lastText = last.Text.TrimEnd();
+        bool lastEndsSentence = SentenceEnd().IsMatch(lastText);
+        if (lastEndsSentence && last.W < 0.8 * width) return false;
+
+        if (!noSpaces)
+        {
+            var first = ln.Text.TrimStart();
+            var firstWord = first.Split(' ', 2)[0];
+            bool capital = first.Length > 0 && char.IsUpper(first[0]) && firstWord != "I" && !firstWord.StartsWith("I'");
+            bool lastOpen = lastText.Length > 0 && (lastText[^1] is ',' or '-' or '–' or '—' or '(' || char.IsLower(lastText[^1]) && EndsWithJoiner(lastText));
+            if (capital && !lastEndsSentence && !lastOpen) return false;
+
+            double charW = ln.W / Math.Max(1, ln.Text.Length);
+            double firstWordW = firstWord.Length * charW;
+            double paraRight = Math.Max(g.X1, ln.X1);
+            if (last.X1 + charW + firstWordW < paraRight - charW) return false;
+        }
+        return true;
+    }
+
+    private static bool EndsWithJoiner(string text)
+    {
+        var lastWord = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.ToLowerInvariant() ?? "";
+        return lastWord is "the" or "a" or "an" or "and" or "or" or "of" or "to" or "in" or "on" or "with" or "for" or "by" or "at" or "from"
+            or "и" or "в" or "на" or "с" or "к" or "по" or "о" or "а" or "но" or "или" or "для" or "из" or "от" or "что";
+    }
+
+    private static List<TextBlock> GroupLines(List<Line> lines, bool noSpaces)
+    {
+        lines.Sort((a, b) => a.Y0 != b.Y0 ? a.Y0.CompareTo(b.Y0) : a.X0.CompareTo(b.X0));
+        var groups = new List<Group>();
+        foreach (var ln in lines)
+        {
+            var g = groups.FirstOrDefault(g => ContinuesParagraph(g, ln, noSpaces));
+            if (g != null)
+            {
+                g.Texts.Add(ln.Text);
+                g.X0 = Math.Min(g.X0, ln.X0);
+                g.X1 = Math.Max(g.X1, ln.X1);
+                g.Y1 = Math.Max(g.Y1, ln.Y1);
+                g.Heights.Add(ln.H);
+                g.Ests.Add(ln.Est);
+                g.H = Median(g.Heights);
+                g.Last = ln;
+            }
+            else
+            {
+                var ng = new Group { X0 = ln.X0, Y0 = ln.Y0, X1 = ln.X1, Y1 = ln.Y1, H = ln.H, Last = ln };
+                ng.Texts.Add(ln.Text);
+                ng.Heights.Add(ln.H);
+                ng.Ests.Add(ln.Est);
+                groups.Add(ng);
+            }
+        }
+        return groups.Select(g => new TextBlock
+        {
+            Text = string.Join(noSpaces ? "" : " ", g.Texts),
+            X0 = g.X0, Y0 = g.Y0, X1 = g.X1, Y1 = g.Y1, LineHeight = g.H, Lines = g.Texts.Count, FontHeight = Median(g.Ests),
+        }).ToList();
+    }
+
+    private const string Ascenders = "bdfhiklt0123456789ÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜбйё!?%&#@";
+    private const string Descenders = "gjpqyçдруфцщ,;()[]{}|/";
+
+    public static double EstimateFontHeight(string text, double boxHeight)
+    {
+        bool asc = text.Any(c => char.IsUpper(c) || Ascenders.Contains(c));
+        bool desc = text.Any(c => Descenders.Contains(c));
+        if (text.Any(c => c > 0x2E80)) return boxHeight;
+        double h = boxHeight;
+        if (!desc) h *= 1.22;
+        if (!asc) h *= 1.55;
+        return h;
+    }
+
+    private static double Median(List<double> v)
+    {
+        var s = v.OrderBy(x => x).ToList();
+        int n = s.Count;
+        return n % 2 == 1 ? s[n / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+    }
+
+    public static bool WorthTranslating(string text, string sourceLang, string targetLang)
+    {
+        int letters = text.Count(char.IsLetter);
+        if (letters < 2) return false;
+        if (Languages.IsAuto(sourceLang)) return !LanguageDetector.IsInLanguage(text, targetLang);
+        var targetScript = LanguageDetector.ScriptOf(targetLang);
+        return LanguageDetector.ScriptOf(sourceLang) == targetScript || LanguageDetector.MainScript(text) != targetScript;
+    }
+
+    public static void Arrange(List<TextBlock> blocks, IReadOnlyList<TextBlock> obstacles, double areaW, double areaH)
+    {
+        static bool SameRow(TextBlock a, TextBlock b) =>
+            Math.Min(a.Y1, b.Y1) - Math.Max(a.Y0, b.Y0) > 0.4 * Math.Min(a.LineHeight, b.LineHeight);
+
+        static bool SimilarSize(TextBlock a, TextBlock b)
+        {
+            double r = a.FontHeight / Math.Max(1, b.FontHeight);
+            return r is >= 0.8 and <= 1.25;
+        }
+
+        foreach (var b in blocks)
+        {
+            var others = obstacles.Where(o => !ReferenceEquals(o, b)).ToList();
+
+            b.RoomRight = others.Where(o => o.X0 >= b.X1 - 2 && SameRow(o, b)).Select(o => o.X0).DefaultIfEmpty(areaW).Min() - b.X0 - 8;
+            b.RoomLeft = b.X1 - others.Where(o => o.X1 <= b.X0 + 2 && SameRow(o, b)).Select(o => o.X1).DefaultIfEmpty(0).Max() - 8;
+            double spanX0 = b.X1 - b.RoomLeft, spanX1 = b.X0 + b.RoomRight;
+            b.RoomDown = others.Where(o => o.Y0 >= b.Y1 - 2 && Math.Min(o.X1, spanX1) - Math.Max(o.X0, spanX0) > 0)
+                .Select(o => o.Y0).DefaultIfEmpty(areaH).Min() - b.Y0 - 4;
+
+            double tol = Math.Max(4, 0.6 * b.LineHeight);
+            var column = others.Where(o => !SameRow(o, b) && SimilarSize(o, b)).ToList();
+            bool left = column.Any(o => Math.Abs(o.X0 - b.X0) <= tol);
+            bool right = column.Any(o => Math.Abs(o.X1 - b.X1) <= tol);
+            bool center = column.Any(o => Math.Abs(o.CenterX - b.CenterX) <= tol);
+            bool centeredInArea = Math.Abs(b.CenterX - areaW / 2) < areaW * 0.06 && b.X0 > areaW * 0.08 && areaW - b.X1 > areaW * 0.08;
+            b.Align = left ? TextAlign.Left
+                : right ? TextAlign.Right
+                : center ? TextAlign.Center
+                : b.Lines > 1 && !centeredInArea ? TextAlign.Left
+                : TextAlign.Center;
+        }
+
+        var sizes = blocks.ToDictionary(b => b, b => b.FontHeight > 0 ? b.FontHeight : b.LineHeight);
+        foreach (var b in blocks)
+        {
+            double tol = Math.Max(4, 0.6 * b.LineHeight);
+            var peers = blocks.Where(o => sizes[o] / Math.Max(1, sizes[b]) is >= 0.8 and <= 1.25 && (SameRow(o, b)
+                || Math.Abs(o.X0 - b.X0) <= tol || Math.Abs(o.X1 - b.X1) <= tol || Math.Abs(o.CenterX - b.CenterX) <= tol))
+                .Select(o => sizes[o]).ToList();
+            b.FontHeight = Median(peers);
+        }
+    }
+
+    public static List<string> SplitChunks(string text, int limit = 480)
+    {
+        static int Size(string s) => Encoding.UTF8.GetByteCount(s);
+        var pieces = new List<string>();
+        foreach (var sent in SentenceSplit().Split(text).Where(s => s.Length > 0))
+        {
+            if (Size(sent) <= limit)
+            {
+                pieces.Add(sent);
+                continue;
+            }
+            var cur = "";
+            foreach (var word in sent.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (Size(word) > limit)
+                {
+                    if (cur.Length > 0) pieces.Add(cur);
+                    cur = "";
+                    var e = System.Globalization.StringInfo.GetTextElementEnumerator(word);
+                    var part = new StringBuilder();
+                    while (e.MoveNext())
+                    {
+                        var ch = e.GetTextElement();
+                        if (Size(part.ToString()) + Size(ch) > limit)
+                        {
+                            pieces.Add(part.ToString());
+                            part.Clear();
+                        }
+                        part.Append(ch);
+                    }
+                    cur = part.ToString();
+                    continue;
+                }
+                var cand = (cur + " " + word).Trim();
+                if (Size(cand) > limit && cur.Length > 0)
+                {
+                    pieces.Add(cur);
+                    cur = word;
+                }
+                else cur = cand;
+            }
+            if (cur.Length > 0) pieces.Add(cur);
+        }
+        var chunks = new List<string>();
+        var acc = "";
+        foreach (var p in pieces)
+        {
+            var sep = acc.Length > 0 && "。！？".Contains(acc[^1]) ? "" : " ";
+            var cand = (acc + sep + p).Trim();
+            if (Size(cand) > limit && acc.Length > 0)
+            {
+                chunks.Add(acc);
+                acc = p;
+            }
+            else acc = cand;
+        }
+        if (acc.Length > 0) chunks.Add(acc);
+        return chunks;
+    }
+
+    [GeneratedRegex(@"(?<=[.!?…])\s+|(?<=[。！？])\s*")]
+    private static partial Regex SentenceSplit();
+}

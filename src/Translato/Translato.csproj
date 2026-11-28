@@ -1,0 +1,126 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>Translato</RootNamespace>
+    <AssemblyName>Translato</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
+
+    <Version>1.0.0</Version>
+    <Product>Translato</Product>
+    <Company>Krint</Company>
+    <Authors>Krint</Authors>
+    <Description>On-screen translator for games and apps</Description>
+    <Copyright>Copyright (C) 2026 Krint. GPL-3.0-or-later.</Copyright>
+    <RepositoryUrl></RepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\AppIcon.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\PreviewScene.jpg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Strings\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
+    <PackageReference Include="RapidOcrNet" Version="4.2.0" />
+  </ItemGroup>
+
+  <Target Name="EnsureOcrModels" BeforeTargets="BeforeBuild" Condition="!Exists('$(MSBuildProjectDirectory)\OcrModels\PP-OCRv6_rec_small.onnx') or !Exists('$(MSBuildProjectDirectory)\OcrModels\korean_PP-OCRv5_rec_mobile.onnx')">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\tools\get-ocr-models.ps1&quot; -Dir &quot;$(MSBuildProjectDirectory)\OcrModels&quot;" />
+    <ItemGroup>
+      <Content Include="OcrModels\*.onnx;OcrModels\*.txt" Exclude="@(Content)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <Content Include="OcrModels\*.onnx;OcrModels\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CollectThirdPartyLicenses" AfterTargets="Publish">
+    <PropertyGroup>
+      <_Pkgs>$(NuGetPackageRoot)</_Pkgs>
+      <_Lic>$(PublishDir)licenses\</_Lic>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(PublishDir)OcrModels\PP-OCRv6_rec_small.onnx') or !Exists('$(PublishDir)OcrModels\korean_PP-OCRv5_rec_mobile.onnx')" Text="OCR models are missing from the publish output. Run tools\get-ocr-models.ps1 and publish again." />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\LICENSE" DestinationFiles="$(PublishDir)LICENSE.txt" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\THIRD-PARTY-NOTICES.md" DestinationFolder="$(PublishDir)" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\licenses\Apache-2.0.txt" DestinationFiles="$(_Lic)Apache-2.0 (RapidOcrNet, PaddleOCR models).txt" />
+    <Copy SourceFiles="$(_Pkgs)microsoft.ml.onnxruntime\1.29.0\LICENSE" DestinationFiles="$(_Lic)ONNX Runtime - LICENSE.txt" />
+    <Copy SourceFiles="$(_Pkgs)microsoft.ml.onnxruntime\1.29.0\ThirdPartyNotices.txt" DestinationFiles="$(_Lic)ONNX Runtime - ThirdPartyNotices.txt" />
+    <Copy SourceFiles="$(_Pkgs)skiasharp\3.119.1\LICENSE.txt" DestinationFiles="$(_Lic)SkiaSharp - LICENSE.txt" />
+    <Copy SourceFiles="$(_Pkgs)skiasharp.nativeassets.win32\3.119.1\THIRD-PARTY-NOTICES.txt" DestinationFiles="$(_Lic)SkiaSharp - THIRD-PARTY-NOTICES.txt" />
+    <Copy SourceFiles="$(_Pkgs)clipper2\2.0.0\License.txt" DestinationFiles="$(_Lic)Clipper2 - LICENSE.txt" />
+    <Copy SourceFiles="$(_Pkgs)microsoft.windowsappsdk\2.7.0\license.txt" DestinationFiles="$(_Lic)Windows App SDK - LICENSE.txt" />
+    <Copy SourceFiles="$(_Pkgs)microsoft.windowsappsdk\2.7.0\NOTICE.txt" DestinationFiles="$(_Lic)Windows App SDK - NOTICE.txt" />
+    <Copy SourceFiles="$(_Pkgs)microsoft.web.webview2\1.0.3719.77\LICENSE.txt" DestinationFiles="$(_Lic)WebView2 SDK - LICENSE.txt" />
+    <Copy SourceFiles="$(_Pkgs)microsoft.windows.ai.machinelearning\2.5.96\license.txt" DestinationFiles="$(_Lic)Windows ML - LICENSE.txt" />
+    <Copy SourceFiles="$(_Pkgs)microsoft.windows.ai.machinelearning\2.5.96\ThirdPartyNotices.txt" DestinationFiles="$(_Lic)Windows ML - ThirdPartyNotices.txt" />
+    <Copy SourceFiles="$(_Pkgs)communitytoolkit.winui.controls.settingscontrols\8.2.251219\License.md" DestinationFiles="$(_Lic)Windows Community Toolkit - LICENSE.md" />
+    <Copy SourceFiles="$(_Pkgs)system.drawing.common\10.0.0\LICENSE.TXT" DestinationFiles="$(_Lic).NET - LICENSE.txt" />
+    <Copy SourceFiles="$(_Pkgs)system.drawing.common\10.0.0\THIRD-PARTY-NOTICES.TXT" DestinationFiles="$(_Lic).NET - THIRD-PARTY-NOTICES.txt" />
+  </Target>
+
+  <Target Name="SkipRapidOcrDefaultModels" BeforeTargets="CopyModelsBuild;CopyModelsPublish">
+    <ItemGroup>
+      <Models Remove="@(Models)" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="RepositoryUrl" Value="$(RepositoryUrl)" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+
+  <Target Name="TrimUnusedWindowsAppSdkNatives" AfterTargets="Publish">
+    <ItemGroup>
+      <_UnusedNative Include="$(PublishDir)DirectML.dll;$(PublishDir)Microsoft.DiaSymReader.Native*.dll" />
+      <_UnusedNative Include="$(PublishDir)Microsoft.Windows.AI.*.dll" Exclude="$(PublishDir)Microsoft.Windows.AI.*.Projection.dll" />
+      <_UnusedNative Include="$(PublishDir)Microsoft.Windows.Search.dll;$(PublishDir)Microsoft.Windows.Widgets.dll;$(PublishDir)Microsoft.Asg.SemanticIndex.*.dll" />
+      <_UnusedNative Include="$(PublishDir)Microsoft.Windows.Workloads*.dll;$(PublishDir)Microsoft.Graphics.Imaging.dll" />
+    </ItemGroup>
+    <ItemGroup>
+      <_UnusedNative Include="$(PublishDir)workloads*.json;$(PublishDir)createdump.exe;$(PublishDir)*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_UnusedNative)" />
+    <PropertyGroup>
+      <_KeepWinUiLangs>;en-us;ru-ru;uk-ua;kk-kz;de-de;fr-fr;es-es;it-it;pl-pl;pt-br;tr-tr;ja-jp;ko-kr;zh-cn;zh-tw;</_KeepWinUiLangs>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PublishSubDir Include="$([System.IO.Directory]::GetDirectories('$(PublishDir)'))" />
+      <_UnusedLangDir Include="@(_PublishSubDir)"
+                      Condition="Exists('%(Identity)\Microsoft.ui.xaml.dll.mui') and !$(_KeepWinUiLangs.Contains(';$([System.String]::Copy('%(Filename)%(Extension)').ToLowerInvariant());'))" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_UnusedLangDir)" />
+    <Message Importance="high" Text="Translato: удалены лишние языковые папки WinUI (@(_UnusedLangDir->Count()))" />
+    <Message Importance="high" Text="Translato: удалены неиспользуемые компоненты Windows App SDK (@(_UnusedNative->Count()) файлов)" />
+  </Target>
+</Project>
