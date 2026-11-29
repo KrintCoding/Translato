@@ -21,8 +21,6 @@ body:
       label: Windows version
       description: "Run `winver` to see it"
       placeholder: "Windows 11 24H2"
-    validations:
-      required: true
   - type: dropdown
     id: ocr
     attributes:
