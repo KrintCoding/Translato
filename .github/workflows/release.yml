@@ -64,7 +64,7 @@ jobs:
 
       - name: Portable zip
         shell: pwsh
-        run: Compress-Archive -Path artifacts/publish/* -DestinationPath "artifacts/installer/Translato-${{ steps.ver.outputs.version }}-Portable-x64.zip"
+        run: ./tools/make-portable.ps1 -Version ${{ steps.ver.outputs.version }}
 
       - name: Create draft release
         shell: pwsh

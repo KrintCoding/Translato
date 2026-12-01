@@ -18,6 +18,8 @@ public static class Scenes
         ("08-stylized", Stylized),
         ("09-chat", Chat),
         ("10-github-list", GithubList),
+        ("11-article", Article),
+        ("12-item-card", ItemCard),
     ];
 
     private static (Bitmap, Graphics) Canvas(int w, int h, Color top, Color bottom)
@@ -285,6 +287,63 @@ public static class Scenes
                 g.FillEllipse(dot, 48, y + 8, 5, 5);
                 Text(g, items[i], F(16), ink, 64, y);
             }
+        }
+        return bmp;
+    }
+
+    private static Bitmap Article()
+    {
+        var (bmp, g) = Canvas(1280, 760, Color.FromArgb(252, 251, 248), Color.FromArgb(244, 242, 238));
+        using (g)
+        {
+            var ink = Color.FromArgb(25, 25, 25);
+            var grey = Color.FromArgb(90, 90, 90);
+            Text(g, "Why the northern towns were abandoned", F(34, FontStyle.Bold), ink, 60, 30);
+            Text(g, "By Maria Lind  ·  12 min read", F(15), grey, 60, 82);
+            string[] para1 =
+            [
+                "For almost two centuries the northern towns were the busiest trading posts on the",
+                "coast. Merchants arrived every spring with salt, cloth and iron, and left in autumn",
+                "with furs and dried fish. Then, within a single generation, almost everyone was gone.",
+            ];
+            for (int i = 0; i < para1.Length; i++) Text(g, para1[i], F(19), ink, 60, 125 + i * 27);
+            Text(g, "A changing climate", F(24, FontStyle.Bold), ink, 60, 225);
+            string[] para2 =
+            [
+                "Records kept by the local church show that winters became noticeably longer after",
+                "1640. Harbours stayed frozen until June, and ships could no longer make two trips",
+                "a year. Prices rose, and many families moved south to find work.",
+            ];
+            for (int i = 0; i < para2.Length; i++) Text(g, para2[i], F(19), ink, 60, 263 + i * 27);
+            using (var pic = new SolidBrush(Color.FromArgb(200, 210, 220))) g.FillRectangle(pic, 60, 370, 520, 250);
+            Text(g, "Fig. 2. The old harbour in winter, painted by an unknown artist around 1660.", F(13, FontStyle.Italic), grey, 60, 626);
+            Text(g, "Related", F(20, FontStyle.Bold), ink, 900, 225);
+            string[] related = ["Salt roads of the north", "Life in a fishing village", "The great frost of 1641"];
+            for (int i = 0; i < related.Length; i++) Text(g, related[i], F(16), Color.FromArgb(30, 90, 180), 900, 262 + i * 30);
+            Text(g, "Share  ·  Save  ·  Report", F(14), grey, 620, 700);
+        }
+        return bmp;
+    }
+
+    private static Bitmap ItemCard()
+    {
+        var (bmp, g) = Canvas(900, 600, Color.FromArgb(30, 34, 40), Color.FromArgb(18, 20, 24));
+        using (g)
+        {
+            using (var card = new SolidBrush(Color.FromArgb(240, 12, 14, 18))) g.FillRectangle(card, 250, 60, 400, 470);
+            Text(g, "Ancient Sword", F(24, FontStyle.Bold), Color.FromArgb(255, 170, 60), 270, 75);
+            Text(g, "Legendary one-handed weapon", F(14), Color.FromArgb(170, 170, 170), 270, 108);
+            Text(g, "Damage: 42-58", F(16), Color.White, 270, 145);
+            Text(g, "Attack speed: 1.2", F(16), Color.White, 270, 169);
+            Text(g, "Durability: 120 / 120", F(16), Color.White, 270, 193);
+            Text(g, "+15% critical strike chance", F(15), Color.FromArgb(120, 200, 255), 270, 232);
+            Text(g, "+8 strength", F(15), Color.FromArgb(120, 200, 255), 270, 254);
+            Text(g, "Heals you for 3% of damage dealt", F(15), Color.FromArgb(120, 200, 255), 270, 276);
+            Text(g, "Forged in the fires of the old kingdom,", F(14, FontStyle.Italic), Color.FromArgb(200, 180, 140), 270, 320);
+            Text(g, "this blade has never lost a battle.", F(14, FontStyle.Italic), Color.FromArgb(200, 180, 140), 270, 340);
+            Text(g, "Requires level 35", F(14), Color.FromArgb(255, 110, 110), 270, 385);
+            Text(g, "Sell price: 2,450 gold", F(14), Color.FromArgb(220, 200, 120), 270, 407);
+            Text(g, "Right-click to equip", F(13), Color.FromArgb(140, 140, 140), 270, 490);
         }
         return bmp;
     }

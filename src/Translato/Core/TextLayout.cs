@@ -90,7 +90,7 @@ public static partial class TextLayout
         return GroupLines(lines.Where(l => l.Text.Trim().Length > 0).ToList(), noSpaces);
     }
 
-    [GeneratedRegex(@"^\s*([•·●▪■◆►▶\-–—*]|\[|\(?\d{1,3}[.)]\s|[A-Za-z][.)]\s)")]
+    [GeneratedRegex(@"^\s*([•·●▪■◆►▶\-–—*]|\[|\+\d|\(?\d{1,3}[.)]\s|[A-Za-z][.)]\s)")]
     private static partial Regex ItemStart();
 
     [GeneratedRegex(@"[.!?…:;。！？]['""»”’)\]]*$")]
@@ -185,7 +185,7 @@ public static partial class TextLayout
         bool desc = text.Any(c => Descenders.Contains(c));
         if (text.Any(c => c > 0x2E80)) return boxHeight;
         double h = boxHeight;
-        if (!desc) h *= 1.22;
+        if (!desc) h *= 1.3;
         if (!asc) h *= 1.55;
         return h;
     }
@@ -195,6 +195,30 @@ public static partial class TextLayout
         var s = v.OrderBy(x => x).ToList();
         int n = s.Count;
         return n % 2 == 1 ? s[n / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+    }
+
+    public static bool EndsSentence(string text) => SentenceEnd().IsMatch(text.TrimEnd());
+
+    public static bool Similar(string a, string? b, double threshold = 0.85)
+    {
+        if (b == null) return false;
+        static string Norm(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        var x = Norm(a);
+        var y = Norm(b);
+        if (x.Length == 0 || y.Length == 0) return x.Length == y.Length;
+        int longer = Math.Max(x.Length, y.Length);
+        if (Math.Abs(x.Length - y.Length) > longer * (1 - threshold)) return false;
+        var prev = new int[y.Length + 1];
+        var cur = new int[y.Length + 1];
+        for (int j = 0; j <= y.Length; j++) prev[j] = j;
+        for (int i = 1; i <= x.Length; i++)
+        {
+            cur[0] = i;
+            for (int j = 1; j <= y.Length; j++)
+                cur[j] = Math.Min(Math.Min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1));
+            (prev, cur) = (cur, prev);
+        }
+        return 1.0 - (double)prev[y.Length] / longer >= threshold;
     }
 
     public static bool WorthTranslating(string text, string sourceLang, string targetLang)
@@ -240,14 +264,27 @@ public static partial class TextLayout
                 : TextAlign.Center;
         }
 
-        var sizes = blocks.ToDictionary(b => b, b => b.FontHeight > 0 ? b.FontHeight : b.LineHeight);
-        foreach (var b in blocks)
+        var sizes = blocks.Select(b => b.FontHeight > 0 ? b.FontHeight : b.LineHeight).ToArray();
+        var parent = Enumerable.Range(0, blocks.Count).ToArray();
+        int Root(int i) => parent[i] == i ? i : parent[i] = Root(parent[i]);
+        for (int i = 0; i < blocks.Count; i++)
+            for (int j = i + 1; j < blocks.Count; j++)
+            {
+                var a = blocks[i];
+                var o = blocks[j];
+                double tol = Math.Max(4, 0.6 * Math.Min(a.LineHeight, o.LineHeight));
+                double r = sizes[j] / Math.Max(1, sizes[i]);
+                bool aligned = Math.Abs(o.X0 - a.X0) <= tol || Math.Abs(o.X1 - a.X1) <= tol || Math.Abs(o.CenterX - a.CenterX) <= tol;
+                if ((r is >= 0.8 and <= 1.25 && aligned) || (r is >= 0.7 and <= 1.43 && SameRow(o, a)))
+                    parent[Root(i)] = Root(j);
+            }
+        var groups = Enumerable.Range(0, blocks.Count).GroupBy(Root);
+        foreach (var grp in groups)
         {
-            double tol = Math.Max(4, 0.6 * b.LineHeight);
-            var peers = blocks.Where(o => sizes[o] / Math.Max(1, sizes[b]) is >= 0.8 and <= 1.25 && (SameRow(o, b)
-                || Math.Abs(o.X0 - b.X0) <= tol || Math.Abs(o.X1 - b.X1) <= tol || Math.Abs(o.CenterX - b.CenterX) <= tol))
-                .Select(o => sizes[o]).ToList();
-            b.FontHeight = Median(peers);
+            var members = grp.ToList();
+            double median = Median(members.Select(i => sizes[i]).ToList());
+            foreach (var i in members)
+                blocks[i].FontHeight = sizes[i] / median is >= 0.7 and <= 1.43 ? median : sizes[i];
         }
     }
 

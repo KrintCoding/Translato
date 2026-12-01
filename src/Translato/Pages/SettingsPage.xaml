@@ -64,6 +64,34 @@
                     <ToggleSwitch x:Name="CaptureToggle" Toggled="Capture_Toggled" />
                 </controls:SettingsCard>
 
+                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=upd.title}" />
+                <controls:SettingsCard x:Name="UpdateCard" Header="{l:Tr K=upd.check.title}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE895;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <ProgressRing
+                            x:Name="UpdateRing"
+                            Width="20"
+                            Height="20"
+                            IsActive="False"
+                            Visibility="Collapsed" />
+                        <Button
+                            x:Name="UpdateButton"
+                            Click="Update_Click"
+                            Content="{l:Tr K=upd.check}" />
+                    </StackPanel>
+                </controls:SettingsCard>
+                <controls:SettingsCard
+                    x:Name="AutoUpdateCard"
+                    Description="{l:Tr K=set.autoUpdate.desc}"
+                    Header="{l:Tr K=set.autoUpdate}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE777;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="AutoUpdateToggle" Toggled="AutoUpdate_Toggled" />
+                </controls:SettingsCard>
+
                 <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=set.section.about}" />
                 <controls:SettingsExpander x:Name="AboutExpander" Header="Translato">
                     <controls:SettingsExpander.HeaderIcon>
@@ -87,23 +115,6 @@
                         </controls:SettingsCard>
                         <controls:SettingsCard Header="{l:Tr K=set.mymemory}">
                             <HyperlinkButton Content="{l:Tr K=set.mymemory.terms}" NavigateUri="https://mymemory.translated.net/terms-and-conditions" />
-                        </controls:SettingsCard>
-                        <controls:SettingsCard Description="{l:Tr K=set.autoUpdate.desc}" Header="{l:Tr K=set.autoUpdate}">
-                            <ToggleSwitch x:Name="AutoUpdateToggle" Toggled="AutoUpdate_Toggled" />
-                        </controls:SettingsCard>
-                        <controls:SettingsCard x:Name="UpdateCard" Header="{l:Tr K=upd.title}">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <ProgressRing
-                                    x:Name="UpdateRing"
-                                    Width="20"
-                                    Height="20"
-                                    IsActive="False"
-                                    Visibility="Collapsed" />
-                                <Button
-                                    x:Name="UpdateButton"
-                                    Click="Update_Click"
-                                    Content="{l:Tr K=upd.check}" />
-                            </StackPanel>
                         </controls:SettingsCard>
                         <controls:SettingsCard
                             Click="OpenData_Click"

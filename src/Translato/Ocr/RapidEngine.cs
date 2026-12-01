@@ -44,10 +44,19 @@ public static class RapidEngine
         try
         {
             Get(m);
+            using var sample = new Bitmap(360, 64);
+            using (var g = Graphics.FromImage(sample))
+            using (var font = new Font("Segoe UI", 26, FontStyle.Regular, GraphicsUnit.Pixel))
+            {
+                g.Clear(Color.Black);
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                g.DrawString("Translato 1234", font, Brushes.White, 12, 12);
+            }
+            Recognize(sample, m);
         }
         catch (Exception e)
         {
-            Log.Error("Р—Р°РіСЂСѓР·РєР° РјРѕРґРµР»Рё СЂР°СЃРїРѕР·РЅР°РІР°РЅРёСЏ", e);
+            Log.Error("Загрузка модели распознавания", e);
         }
     }
 

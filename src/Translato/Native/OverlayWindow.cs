@@ -84,7 +84,60 @@ public sealed class OverlayWindow : NativeWindow
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        foreach (var b in blocks) DrawLabel(g, b, ox, oy, style);
+        var labels = blocks.Select(b => Fit(g, b, style)).ToList();
+        Harmonize(g, labels, style);
+        Separate(g, labels, style);
+        foreach (var l in labels) Paint(g, l, ox, oy, style);
+    }
+
+    private static void Harmonize(Graphics g, List<Label> labels, OverlayStyle style)
+    {
+        var fitted = labels.ToList();
+        for (int i = 0; i < labels.Count; i++)
+        {
+            var a = fitted[i];
+            if (a.B.Lines > 1) continue;
+            double tol = Math.Max(4, 0.6 * a.B.LineHeight);
+            var sizes = fitted.Where(o => o.B.Lines <= 1 && o.Base / a.Base is >= 0.85f and <= 1.18f &&
+                (Math.Abs(o.B.X0 - a.B.X0) <= tol || Math.Abs(o.B.X1 - a.B.X1) <= tol || Math.Abs(o.B.CenterX - a.B.CenterX) <= tol ||
+                 Math.Min(o.B.Y1, a.B.Y1) - Math.Max(o.B.Y0, a.B.Y0) > 0.4 * Math.Min(o.B.LineHeight, a.B.LineHeight)))
+                .Select(o => o.Size).OrderBy(v => v).ToList();
+            if (sizes.Count < 2) continue;
+            float target = sizes[sizes.Count / 2];
+            if (Math.Abs(target - a.Size) < 0.5f) continue;
+            var candidate = Fit(g, a.B, style, fixedSize: target);
+            if (target < a.Size || candidate.Ms.Height <= a.Ms.Height * 1.3f) labels[i] = candidate;
+        }
+    }
+
+    private static void Separate(Graphics g, List<Label> labels, OverlayStyle style)
+    {
+        var order = Enumerable.Range(0, labels.Count).OrderBy(i => labels[i].B.Y0).ToList();
+        for (int k = 0; k < order.Count; k++)
+        {
+            int i = order[k];
+            for (int m = 0; m < k; m++)
+            {
+                int j = order[m];
+                var upper = labels[j];
+                var lower = labels[i];
+                if (lower.B.Y0 < upper.B.Y1 - 2) continue;
+                if (Math.Min(upper.Rect.Right, lower.Rect.Right) - Math.Max(upper.Rect.Left, lower.Rect.Left) <= 2) continue;
+                float over = upper.Rect.Bottom - lower.Rect.Top;
+                if (over <= 1) continue;
+                if (upper.B.Lines > 1 && upper.Size > upper.Base * 0.6f + 0.5f)
+                {
+                    var tighter = Fit(g, upper.B, style, floor: Math.Max(10, upper.Base * 0.6f), maxHeight: lower.Rect.Top - upper.Rect.Top);
+                    if (tighter.Rect.Bottom < upper.Rect.Bottom)
+                    {
+                        labels[j] = upper = tighter;
+                        over = upper.Rect.Bottom - lower.Rect.Top;
+                        if (over <= 1) continue;
+                    }
+                }
+                labels[i] = lower with { Rect = lower.Rect with { Y = lower.Rect.Y + over + 1 } };
+            }
+        }
     }
 
     private static Bitmap? _previewScene;
@@ -145,7 +198,7 @@ public sealed class OverlayWindow : NativeWindow
             {
                 Text = original, Translation = translated, Lines = lines,
                 X0 = textRect.X, Y0 = textRect.Y, X1 = textRect.Right, Y1 = textRect.Bottom,
-                LineHeight = fontPx / 0.92, FontHeight = fontPx / 0.92, Align = TextAlign.Center,
+                LineHeight = fontPx, FontHeight = fontPx, Align = TextAlign.Center,
                 RoomRight = width - textRect.X - 8, RoomLeft = textRect.Right - 8, RoomDown = height - textRect.Y - 8 - style.Outline * 2,
                 SampledBack = AverageColor(bmp, Rectangle.Round(RectangleF.Inflate(textRect, fontPx * 0.4f, fontPx * 0.3f))),
                 SampledFore = Color.White,
@@ -171,13 +224,31 @@ public sealed class OverlayWindow : NativeWindow
 
     public static RectangleF DrawLabel(Graphics g, TextBlock b, int ox, int oy, OverlayStyle st)
     {
+        var l = Fit(g, b, st);
+        Paint(g, l, ox, oy, st);
+        return l.Rect with { X = l.Rect.X + ox, Y = l.Rect.Y + oy };
+    }
+
+    private sealed record Label(TextBlock B, string Text, float Base, float Size, SizeF Ms, float PadX, RectangleF Rect);
+
+    private static StringFormat LabelFormat(TextAlign align)
+    {
+        var format = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.None };
+        format.FormatFlags &= ~StringFormatFlags.NoWrap;
+        format.Alignment = align switch { TextAlign.Right => StringAlignment.Far, TextAlign.Center => StringAlignment.Center, _ => StringAlignment.Near };
+        return format;
+    }
+
+    private static Label Fit(Graphics g, TextBlock b, OverlayStyle st, float? floor = null, float? fixedSize = null, double? maxHeight = null)
+    {
         float outline = (float)Math.Clamp(st.Outline, 0, 8);
         float padX = 5 + outline, padY = 3 + outline / 2;
         double grow = Math.Max(3, b.LineHeight * 0.22);
         double bw = b.Width + 2 * grow, bh = b.Height + 2 * grow;
         double fh = b.FontHeight > 0 ? b.FontHeight : b.LineHeight;
-        float baseSize = (float)Math.Clamp(fh * 0.92 * st.FontScale, 10, 120);
-        float size = baseSize;
+        float baseSize = (float)Math.Clamp(fh * st.FontScale, 10, 120);
+        float minSize = floor ?? Math.Min(baseSize, Math.Max(11, baseSize * (b.Lines <= 1 ? 0.8f : 0.72f)));
+        float size = fixedSize ?? baseSize;
 
         double spaceRight = Math.Max(0, b.RoomRight - b.Width), spaceLeft = Math.Max(0, b.RoomLeft - b.Width);
         double avail = b.Align switch
@@ -187,14 +258,12 @@ public sealed class OverlayWindow : NativeWindow
             _ => bw + spaceRight,
         };
         double limit = Math.Max(20, avail - 2 * padX);
-        double maxH = Math.Max(b.RoomDown + grow, bh);
+        double maxH = maxHeight ?? Math.Max(b.RoomDown + grow, bh);
 
         var text = string.IsNullOrWhiteSpace(b.Translation) ? b.Text : b.Translation;
         var family = FontRegistry.Get(st.FontFamily);
         var style = FontRegistry.SafeStyle(family, st.Bold ? FontStyle.Bold : FontStyle.Regular);
-        using var format = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.None };
-        format.FormatFlags &= ~StringFormatFlags.NoWrap;
-        format.Alignment = b.Align switch { TextAlign.Right => StringAlignment.Far, TextAlign.Center => StringAlignment.Center, _ => StringAlignment.Near };
+        using var format = LabelFormat(b.Align);
 
         Font font = new(family, size, style, GraphicsUnit.Pixel);
         void Resize(float s)
@@ -213,8 +282,8 @@ public sealed class OverlayWindow : NativeWindow
             while (true)
             {
                 ms = Measure(100000);
-                if (ms.Width <= limit || size <= baseSize * 0.75f || size <= 10) break;
-                size -= 1;
+                if (fixedSize != null || ms.Width <= limit || size <= Math.Max(minSize, baseSize * 0.75f)) break;
+                size -= 0.5f;
                 Resize(size);
             }
             wrapW = ms.Width <= limit ? ms.Width + 2 : Math.Max(limit, LongestWord());
@@ -229,25 +298,41 @@ public sealed class OverlayWindow : NativeWindow
             wrapW = Math.Min(limit, wrapW * 1.3);
             ms = Measure(wrapW);
         }
-        while (ms.Height + 2 * padY > maxH && size > 10)
+        while (fixedSize == null && ms.Height + 2 > maxH && size > minSize)
         {
-            size -= 1;
+            size = Math.Max(minSize, size - 0.5f);
             Resize(size);
             wrapW = Math.Max(Math.Min(wrapW, limit), LongestWord());
             ms = Measure(wrapW);
         }
+        font.Dispose();
+        if (ms.Height + 2 * padY > maxH) padY = (float)Math.Max(1, (maxH - ms.Height) / 2);
 
         float inset = (float)Math.Min(Math.Clamp(st.CornerRadius, 0, 16) * 0.35, Math.Min(bw, bh) / 4);
         float w = (float)Math.Max(ms.Width + 2 * padX, bw + 2 * inset);
-        float h = (float)Math.Max(ms.Height + 2 * padY, bh + 2 * inset);
+        float h = (float)Math.Max(ms.Height + 2 * padY, Math.Min(bh + 2 * inset, Math.Max(maxH, bh)));
         float x = b.Align switch
         {
             TextAlign.Right => (float)(b.X1 + grow + inset - w),
             TextAlign.Center => (float)(b.CenterX - w / 2),
             _ => (float)(b.X0 - grow - inset),
-        } + ox;
-        float y = (float)(b.Y0 - grow - inset) + oy;
-        var rect = new RectangleF(x, y, w, h);
+        };
+        float y = (float)(b.Y0 - grow - inset);
+        return new Label(b, text, baseSize, size, ms, padX, new RectangleF(x, y, w, h));
+    }
+
+    private static void Paint(Graphics g, Label l, int ox, int oy, OverlayStyle st)
+    {
+        var b = l.B;
+        float outline = (float)Math.Clamp(st.Outline, 0, 8);
+        var rect = l.Rect with { X = l.Rect.X + ox, Y = l.Rect.Y + oy };
+        float x = rect.X, y = rect.Y, w = rect.Width, h = rect.Height, padX = l.PadX, size = l.Size;
+        var ms = l.Ms;
+        var text = l.Text;
+        var family = FontRegistry.Get(st.FontFamily);
+        var style = FontRegistry.SafeStyle(family, st.Bold ? FontStyle.Bold : FontStyle.Regular);
+        using var format = LabelFormat(b.Align);
+        using var font = new Font(family, size, style, GraphicsUnit.Pixel);
 
         var back = OverlayStyle.ParseColor(st.BackColor, Color.FromArgb(0x1C, 0x1C, 0x1F));
         int alpha = (int)Math.Clamp(st.BackOpacity * 255, 0, 255);
@@ -309,8 +394,6 @@ public sealed class OverlayWindow : NativeWindow
             using var fb = new SolidBrush(fore);
             g.DrawString(text, font, fb, textRect, format);
         }
-        font.Dispose();
-        return rect;
     }
 
     private static GraphicsPath RoundedRect(RectangleF r, float radius)

@@ -343,7 +343,11 @@ public sealed class AppController
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         var sw = Stopwatch.StartNew();
-        if (!auto) SetStatus(StatusKind.Working, Loc.T("status.recognizing"));
+        if (!auto)
+        {
+            SetStatus(StatusKind.Working, Loc.T("status.recognizing"));
+            _translator.Warmup();
+        }
         try
         {
             var src = Settings.SourceLang;

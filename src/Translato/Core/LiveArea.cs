@@ -21,9 +21,8 @@ public sealed class LiveArea : IDisposable
     private int _version;
     private RECT _moveFrom;
     private long _lastFingerprint, _ocrFingerprint;
-    private bool _changedLastTick;
     private DateTime _lastOcrAt;
-    private static readonly TimeSpan OcrGap = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan OcrGap = TimeSpan.FromMilliseconds(300);
     private DateTime _retryAfter;
     private DateTime _hoverLeftAt;
     private string? _lastRawSig, _shownSig;
@@ -203,7 +202,7 @@ public sealed class LiveArea : IDisposable
             var area = Area;
             long lastFp = _lastFingerprint, ocrFp = _ocrFingerprint;
             bool settled = _lastRawSig == _shownSig && DateTime.UtcNow >= _retryAfter;
-            bool ocrDue = _changedLastTick && DateTime.UtcNow - _lastOcrAt >= OcrGap;
+            bool ocrDue = DateTime.UtcNow - _lastOcrAt >= OcrGap;
             var (fp, result) = await Task.Run(async () =>
             {
                 using var shot = WindowsOcr.Capture(area);
@@ -214,7 +213,6 @@ public sealed class LiveArea : IDisposable
             }, ct);
             if (_disposed || version != _version) return;
             bool imageStable = fp == lastFp;
-            _changedLastTick = !imageStable;
             _lastFingerprint = fp;
             if (result == null) return;
             _lastOcrAt = DateTime.UtcNow;
@@ -227,9 +225,15 @@ public sealed class LiveArea : IDisposable
                     : _ocr.DetectedLanguage;
 
             var sig = string.Join("\n", blocks.Select(b => b.Text));
-            bool stable = imageStable || sig == _lastRawSig;
+            var previous = _lastRawSig;
+            bool stable = imageStable || sig == previous;
             _lastRawSig = sig;
-            if (!stable || sig == _shownSig) return;
+            if (sig == _shownSig) return;
+            if (!stable)
+            {
+                bool growing = !string.IsNullOrEmpty(previous) && sig.StartsWith(previous.TrimEnd(), StringComparison.Ordinal);
+                if (growing || !TextLayout.EndsSentence(sig) || TextLayout.Similar(sig, _shownSig)) return;
+            }
             bool first = _shownSig == null;
             _shownSig = sig;
 

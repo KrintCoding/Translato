@@ -62,23 +62,62 @@ internal static class Http
         Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"),
     };
 
+    private const int MaxRetries = 3;
+
     public static async Task<JsonNode> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
-        using (req)
-        using (var resp = await Client.SendAsync(req, ct))
+        byte[]? content = req.Content != null ? await req.Content.ReadAsByteArrayAsync(ct) : null;
+        var contentHeaders = req.Content?.Headers.ToList();
+        for (int attempt = 0; ; attempt++)
         {
+            using var message = attempt == 0 ? req : Clone(req, content, contentHeaders);
+            using var resp = await Client.SendAsync(message, ct);
             if ((int)resp.StatusCode is >= 300 and < 400)
                 throw new TranslationException(Loc.F("err.redirect", (int)resp.StatusCode));
             var body = await resp.Content.ReadAsStringAsync(ct);
+            if (attempt < MaxRetries && IsTransient(resp.StatusCode, body))
+            {
+                await Task.Delay(RetryDelay(resp, attempt), ct);
+                continue;
+            }
             if (!resp.IsSuccessStatusCode) throw new TranslationException(Describe(resp.StatusCode, body));
-            try
-            {
-                return JsonNode.Parse(body) ?? throw new TranslationException(Loc.T("err.emptyResponse"));
-            }
-            catch (System.Text.Json.JsonException)
-            {
-                throw new TranslationException(Loc.F("err.notJson", Short(body)));
-            }
+            return Parse(body);
+        }
+    }
+
+    private static bool IsTransient(HttpStatusCode code, string body) =>
+        code is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable &&
+        !body.Contains("YOU USED ALL AVAILABLE FREE TRANSLATIONS", StringComparison.OrdinalIgnoreCase);
+
+    private static TimeSpan RetryDelay(HttpResponseMessage resp, int attempt)
+    {
+        var fallback = TimeSpan.FromMilliseconds(700 * (1 << attempt));
+        var server = resp.Headers.RetryAfter?.Delta;
+        if (server is { } d && d > TimeSpan.Zero) return d < TimeSpan.FromSeconds(5) ? d : TimeSpan.FromSeconds(5);
+        return fallback;
+    }
+
+    private static HttpRequestMessage Clone(HttpRequestMessage source, byte[]? content, List<KeyValuePair<string, IEnumerable<string>>>? contentHeaders)
+    {
+        var copy = new HttpRequestMessage(source.Method, source.RequestUri) { Version = source.Version };
+        foreach (var h in source.Headers) copy.Headers.TryAddWithoutValidation(h.Key, h.Value);
+        if (content != null)
+        {
+            copy.Content = new ByteArrayContent(content);
+            foreach (var h in contentHeaders!) copy.Content.Headers.TryAddWithoutValidation(h.Key, h.Value);
+        }
+        return copy;
+    }
+
+    private static JsonNode Parse(string body)
+    {
+        try
+        {
+            return JsonNode.Parse(body) ?? throw new TranslationException(Loc.T("err.emptyResponse"));
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            throw new TranslationException(Loc.F("err.notJson", Short(body)));
         }
     }
 

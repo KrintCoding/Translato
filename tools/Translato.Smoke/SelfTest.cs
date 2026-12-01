@@ -74,6 +74,7 @@ internal static class SelfTest
         Check("Английский → русский: русская надпись не переводится",
             !TextLayout.WorthTranslating("Настройки", "en", "ru"));
 
+        RetryTest();
         Check("SafeUri https с ключом", !Throws(() => Http.SafeUri("https://api.example.com", true)));
         Check("SafeUri http localhost с ключом", !Throws(() => Http.SafeUri("http://localhost:11434", true)));
         Check("SafeUri http в интернет без ключа запрещён", Throws(() => Http.SafeUri("http://example.com", false)));
@@ -103,5 +104,39 @@ internal static class SelfTest
 
         Console.WriteLine(_failed == 0 ? "Все проверки пройдены" : $"Не прошло: {_failed}");
         return _failed == 0 ? 0 : 1;
+    }
+    private static void RetryTest()
+    {
+        var listener = new System.Net.HttpListener();
+        int port = new Random().Next(42000, 42999);
+        listener.Prefixes.Add($"http://localhost:{port}/");
+        listener.Start();
+        int calls = 0;
+        var server = Task.Run(async () =>
+        {
+            while (calls < 3)
+            {
+                var ctx = await listener.GetContextAsync();
+                calls++;
+                var ok = calls == 3;
+                ctx.Response.StatusCode = ok ? 200 : 429;
+                var bytes = Encoding.UTF8.GetBytes(ok ? "{\"ok\":true}" : "{\"message\":\"Too many requests\"}");
+                ctx.Response.OutputStream.Write(bytes);
+                ctx.Response.Close();
+            }
+        });
+        bool ok;
+        try
+        {
+            var node = Http.SendAsync(Http.PostJson($"http://localhost:{port}/", new System.Text.Json.Nodes.JsonObject { ["q"] = "x" }), CancellationToken.None).GetAwaiter().GetResult();
+            ok = node["ok"]?.GetValue<bool>() == true;
+        }
+        catch
+        {
+            ok = false;
+        }
+        server.Wait(5000);
+        listener.Stop();
+        Check($"HTTP 429: повтор запроса ({calls} попытки)", ok && calls == 3);
     }
 }

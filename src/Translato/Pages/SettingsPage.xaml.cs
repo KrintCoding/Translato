@@ -28,7 +28,7 @@ public sealed partial class SettingsPage : Page
         ThemeBox.SelectedItem = ThemeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.Theme) ?? ThemeBox.Items[0];
 
         StartupToggle.IsOn = StartupRegistration.IsEnabled();
-        AutoUpdateToggle.IsOn = s.AutoUpdate;
+        AutoUpdateToggle.IsOn = s.AutoUpdate && Updates.Supported;
         AutoUpdateToggle.IsEnabled = Updates.Supported;
         TrayToggle.IsOn = s.CloseToTray;
         CaptureToggle.IsOn = s.HideFromCapture;
@@ -40,10 +40,14 @@ public sealed partial class SettingsPage : Page
 
     private void ShowUpdateState()
     {
+        UpdateCard.Header = Loc.F("set.version", Assembly.GetExecutingAssembly().GetName().Version?.ToString(3));
         if (!Updates.Supported)
         {
-            UpdateCard.Description = Loc.T("upd.unavailable");
-            UpdateButton.IsEnabled = false;
+            bool portable = !Updates.IsInstalled && !string.IsNullOrWhiteSpace(Updates.RepositoryUrl);
+            UpdateCard.Description = Loc.T(portable ? "upd.portable" : "upd.unavailable");
+            AutoUpdateCard.Description = Loc.T(portable ? "upd.portable.auto" : "upd.unavailable");
+            if (portable) UpdateButton.Content = Loc.T("upd.openReleases");
+            else UpdateButton.IsEnabled = false;
             return;
         }
         if (Updates.Pending is { } info)
@@ -55,6 +59,12 @@ public sealed partial class SettingsPage : Page
 
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
+        if (!Updates.Supported)
+        {
+            var url = Updates.RepositoryUrl.TrimEnd('/') + "/releases/latest";
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            return;
+        }
         UpdateButton.IsEnabled = false;
         UpdateRing.Visibility = Visibility.Visible;
         UpdateRing.IsActive = true;

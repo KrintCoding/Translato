@@ -75,9 +75,11 @@ var input = args.Length > 0 && args[0].Length > 0 ? args[0] : null;
 var output = args.Length > 1 ? args[1] : "smoke-result.png";
 var src = args.Length > 2 ? args[2] : "en";
 var tgt = args.Length > 3 ? args[3] : "ru";
+var repeat = int.TryParse(Environment.GetEnvironmentVariable("TRANSLATO_REPEAT"), out var rep) ? Math.Max(1, rep) : 1;
 using (var image = input != null ? new Bitmap(input) : Scenes.All[0].Draw())
-using (var result = await Process(image, src, tgt))
-    result.Save(output);
+    for (int r = 0; r < repeat; r++)
+        using (var result = await Process(image, src, tgt))
+            result.Save(output);
 Console.WriteLine($"Сохранено: {Path.GetFullPath(output)}");
 
 async Task<Bitmap> Process(Bitmap image, string source, string target)
@@ -91,9 +93,11 @@ async Task<Bitmap> Process(Bitmap image, string source, string target)
     }
     Console.WriteLine($"OCR: {blocks.Count} блоков за {sw.Elapsed.TotalSeconds:0.0} с ({ocr.LastInfo})");
 
+    var tOcr = sw.Elapsed.TotalSeconds;
     var outcome = fake
         ? new TranslationOutcome { Texts = blocks.Select(b => FakeRu(b.Text)).ToArray(), Failed = new bool[blocks.Count], ProviderName = "fake" }
         : await translator.TranslateAsync(blocks.Select(b => b.Text).ToList(), source, target, CancellationToken.None);
+    TextLayout.Arrange(blocks, all, image.Width, image.Height);
     for (int i = 0; i < blocks.Count; i++)
     {
         blocks[i].Translation = outcome.Texts[i];
@@ -101,11 +105,12 @@ async Task<Bitmap> Process(Bitmap image, string source, string target)
         Console.WriteLine($"  [{blocks[i].X0:0},{blocks[i].Y0:0} {blocks[i].Width:0}x{blocks[i].Height:0} {blocks[i].Align} fh={blocks[i].FontHeight:0}] {blocks[i].Text}  →  {outcome.Texts[i]}");
     }
     if (outcome.Error != null) Console.WriteLine("  ! " + outcome.Error);
+    var tTr = sw.Elapsed.TotalSeconds;
 
-    TextLayout.Arrange(blocks, all, image.Width, image.Height);
     var copy = new Bitmap(image);
     using (var g = Graphics.FromImage(copy))
         OverlayWindow.RenderLabels(g, blocks, 0, 0, style);
+    Console.WriteLine($"Время: OCR {tOcr:0.00} с, перевод {tTr - tOcr:0.00} с, отрисовка {sw.Elapsed.TotalSeconds - tTr:0.00} с");
     return copy;
 }
 

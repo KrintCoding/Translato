@@ -49,6 +49,49 @@ public sealed class TranslationService
         };
     }
 
+    private DateTime _warmedAt;
+
+    public void Warmup()
+    {
+        if (FakeDelay != null || DateTime.UtcNow - _warmedAt < TimeSpan.FromSeconds(45)) return;
+        _warmedAt = DateTime.UtcNow;
+        string? host;
+        try
+        {
+            host = HostFor(SettingsStore.Current.Provider);
+        }
+        catch
+        {
+            return;
+        }
+        if (host == null) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Head, host);
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var resp = await Http.Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            }
+            catch
+            {
+            }
+        });
+    }
+
+    private static string? HostFor(string providerId) => providerId switch
+    {
+        "deepl" => (Secrets.Load("deepl") ?? "").TrimEnd().EndsWith(":fx", StringComparison.Ordinal) ? "https://api-free.deepl.com/" : "https://api.deepl.com/",
+        "azure" => "https://api.cognitive.microsofttranslator.com/",
+        "google" => "https://translation.googleapis.com/",
+        "openai" => "https://api.openai.com/",
+        "openrouter" => "https://openrouter.ai/",
+        "anthropic" => "https://api.anthropic.com/",
+        "gemini" => "https://generativelanguage.googleapis.com/",
+        "mymemory" => "https://api.mymemory.translated.net/",
+        _ => null,
+    };
+
     public static bool HasFallback(string providerId) => providerId is not ("mymemory" or "ollama" or "custom" or "libre");
 
     public void ClearCache()
