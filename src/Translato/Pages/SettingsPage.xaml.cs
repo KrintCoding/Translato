@@ -3,6 +3,7 @@ using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Translato.Core;
+using Translato.Native;
 
 namespace Translato.Pages;
 
@@ -31,7 +32,7 @@ public sealed partial class SettingsPage : Page
         AutoUpdateToggle.IsOn = s.AutoUpdate && Updates.Supported;
         AutoUpdateToggle.IsEnabled = Updates.Supported;
         TrayToggle.IsOn = s.CloseToTray;
-        CaptureToggle.IsOn = s.HideFromCapture;
+        ShowCaptureToggle.IsOn = s.ShowTranslationInCapture;
         var v = Assembly.GetExecutingAssembly().GetName().Version;
         AboutExpander.Description = Loc.F("set.version", v?.ToString(3));
         ShowUpdateState();
@@ -124,11 +125,11 @@ public sealed partial class SettingsPage : Page
         if (!_loading) SettingsStore.Update(s => s.CloseToTray = TrayToggle.IsOn);
     }
 
-    private void Capture_Toggled(object sender, RoutedEventArgs e)
+    private void ShowCapture_Toggled(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        SettingsStore.Update(s => s.HideFromCapture = CaptureToggle.IsOn);
-        App.MainWindow?.ApplyCaptureExclusion();
+        SettingsStore.Update(s => s.ShowTranslationInCapture = ShowCaptureToggle.IsOn);
+        Win32.SetShowInCapture(ShowCaptureToggle.IsOn);
     }
 
     private void OpenLicenses_Click(object sender, RoutedEventArgs e)

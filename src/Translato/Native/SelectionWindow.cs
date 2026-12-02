@@ -68,7 +68,7 @@ public sealed class SelectionWindow : NativeWindow
             ReleaseResources();
             throw;
         }
-        ExcludeFromCapture(Handle);
+        HideOverlayFromCapture(Handle);
         var cancel = Core.SettingsStore.Current.CancelHotkey;
         if (cancel.Kind == "key") RegisterHotKey(Handle, EscHotkeyId, cancel.Mods | 0x4000, cancel.Vk);
         ShowWindow(Handle, SW_SHOW);

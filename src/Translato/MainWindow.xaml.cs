@@ -60,7 +60,6 @@ public sealed partial class MainWindow : Window
 
         ApplyTheme();
         RootGrid.ActualThemeChanged += (_, _) => ApplyCaptionColors();
-        ApplyCaptureExclusion();
         RootGrid.AddHandler(UIElement.PointerPressedEvent,
             new Microsoft.UI.Xaml.Input.PointerEventHandler(ReleaseTextFocus), handledEventsToo: true);
         NavFrame.Navigated += (_, e) =>
@@ -185,7 +184,6 @@ public sealed partial class MainWindow : Window
         tb.ButtonPressedBackgroundColor = C(dark ? (byte)0x0A : (byte)0x06, fg);
     }
 
-    public void ApplyCaptureExclusion() => Win32.ExcludeFromCapture(Hwnd, SettingsStore.Current.HideFromCapture);
 
     private void PaneToggle_Click(object sender, RoutedEventArgs e) => NavView.IsPaneOpen = !NavView.IsPaneOpen;
 

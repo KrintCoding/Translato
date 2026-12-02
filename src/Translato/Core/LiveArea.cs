@@ -79,6 +79,7 @@ public sealed class LiveArea : IDisposable
                 (int)_panelRect.Right + Monitor.Left, (int)_panelRect.Bottom + Monitor.Top));
         bool over = _adjusting || _frame.IsDragging || _toolbar.IsDragging || Contains(zone, cursor) ||
                     (_toolbar.IsShown && Contains(Inflate(_toolbar.Bounds, (int)(6 * _scale)), cursor));
+        if (over && !_hovered && !_adjusting && !Win32.CursorVisible()) over = false;
         if (over) _hoverLeftAt = DateTime.MinValue;
         else if (_hovered)
         {
@@ -205,7 +206,7 @@ public sealed class LiveArea : IDisposable
             bool ocrDue = DateTime.UtcNow - _lastOcrAt >= OcrGap;
             var (fp, result) = await Task.Run(async () =>
             {
-                using var shot = WindowsOcr.Capture(area);
+                using var shot = WindowsOcr.CaptureUnderOverlay(area);
                 long print = WindowsOcr.Fingerprint(shot);
                 if (print == ocrFp && settled) return (print, (List<TextBlock>?)null);
                 if (print != lastFp && !ocrDue) return (print, null);

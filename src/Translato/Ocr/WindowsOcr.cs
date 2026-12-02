@@ -102,6 +102,33 @@ public sealed class WindowsOcr
         return shot;
     }
 
+    public static Bitmap CaptureUnderOverlay(RECT area)
+    {
+        if (!Win32.ShowInCapture) return Capture(area);
+        var target = Win32.ForeignWindowAt(area.Left + area.Width / 2, area.Top + area.Height / 2);
+        if (target == IntPtr.Zero || !Win32.GetWindowRect(target, out var wr) || wr.Width <= 0 || wr.Height <= 0 ||
+            area.Left < wr.Left || area.Top < wr.Top || area.Right > wr.Right || area.Bottom > wr.Bottom)
+            return Capture(area);
+        var shot = WindowCapture.TryCapture(target, area);
+        if (shot == null) return Capture(area);
+        if (IsBlank(shot))
+        {
+            shot.Dispose();
+            return Capture(area);
+        }
+        return shot;
+    }
+
+    private static bool IsBlank(Bitmap bmp)
+    {
+        int stepX = Math.Max(1, bmp.Width / 24), stepY = Math.Max(1, bmp.Height / 12);
+        var first = bmp.GetPixel(0, 0);
+        for (int y = 0; y < bmp.Height; y += stepY)
+            for (int x = 0; x < bmp.Width; x += stepX)
+                if (bmp.GetPixel(x, y) != first) return false;
+        return true;
+    }
+
     public static long Fingerprint(Bitmap bmp)
     {
         var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);

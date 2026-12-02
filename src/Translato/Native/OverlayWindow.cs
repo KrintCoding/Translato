@@ -17,7 +17,7 @@ public sealed class OverlayWindow : NativeWindow
     {
         Create("Translato.Overlay", WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             WS_POPUP, new RECT(0, 0, 1, 1));
-        ExcludeFromCapture(Handle);
+        HideOverlayFromCapture(Handle);
         CursorId = IDC_HAND;
     }
 
@@ -254,7 +254,7 @@ public sealed class OverlayWindow : NativeWindow
         double avail = b.Align switch
         {
             TextAlign.Right => bw + spaceLeft,
-            TextAlign.Center => bw + 2 * Math.Min(spaceLeft, spaceRight),
+            TextAlign.Center => bw + spaceLeft + spaceRight,
             _ => bw + spaceRight,
         };
         double limit = Math.Max(20, avail - 2 * padX);
@@ -286,6 +286,12 @@ public sealed class OverlayWindow : NativeWindow
                 size -= 0.5f;
                 Resize(size);
             }
+            while (fixedSize == null && ms.Width > limit && size > Math.Max(11, baseSize * 0.6f) && LongestWord() > limit)
+            {
+                size -= 0.5f;
+                Resize(size);
+                ms = Measure(100000);
+            }
             wrapW = ms.Width <= limit ? ms.Width + 2 : Math.Max(limit, LongestWord());
         }
         else
@@ -314,12 +320,15 @@ public sealed class OverlayWindow : NativeWindow
         float x = b.Align switch
         {
             TextAlign.Right => (float)(b.X1 + grow + inset - w),
-            TextAlign.Center => (float)(b.CenterX - w / 2),
+            TextAlign.Center => CenterIn(b.CenterX - w / 2, w, b.X0 - grow - spaceLeft, b.X1 + grow + spaceRight),
             _ => (float)(b.X0 - grow - inset),
         };
         float y = (float)(b.Y0 - grow - inset);
         return new Label(b, text, baseSize, size, ms, padX, new RectangleF(x, y, w, h));
     }
+
+    private static float CenterIn(double x, double w, double lo, double hi) =>
+        (float)(w >= hi - lo ? (lo + hi - w) / 2 : Math.Clamp(x, lo, hi - w));
 
     private static void Paint(Graphics g, Label l, int ox, int oy, OverlayStyle st)
     {

@@ -58,6 +58,7 @@ public partial class App : Application
             return;
         }
         StartupRegistration.RefreshPath();
+        Win32.SetShowInCapture(SettingsStore.Current.ShowTranslationInCapture);
         Loc.Apply(SettingsStore.Current.UiLanguage);
         Loc.Changed += () =>
         {

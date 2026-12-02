@@ -65,8 +65,59 @@ public static class Updates
 
     public static async Task DownloadAndRestartAsync(UpdateInfo info, Action<int> progress)
     {
-        var path = await DownloadAsync(info, progress);
+        string path;
+        if (await ReadyFileAsync(info) is { } ready)
+        {
+            path = ready;
+        }
+        else
+        {
+            _progress = progress;
+            try
+            {
+                path = await SharedDownload(info);
+            }
+            finally
+            {
+                _progress = null;
+            }
+        }
+        if (File.Exists(MarkerPath)) File.Delete(MarkerPath);
         InstallAndExit(path);
+    }
+
+    private static readonly object DownloadGate = new();
+    private static Task<string>? _download;
+    private static string? _downloadVersion;
+    private static Action<int>? _progress;
+
+    private static Task<string> SharedDownload(UpdateInfo info)
+    {
+        lock (DownloadGate)
+        {
+            if (_download != null && _downloadVersion == info.Version && !_download.IsFaulted && !_download.IsCanceled &&
+                !(_download.IsCompletedSuccessfully && !File.Exists(_download.Result)))
+                return _download;
+            _downloadVersion = info.Version;
+            return _download = Task.Run(() => DownloadAsync(info, p => _progress?.Invoke(p)));
+        }
+    }
+
+    private static async Task<string?> ReadyFileAsync(UpdateInfo info)
+    {
+        var path = Path.Combine(UpdateDir, $"Translato-{info.Version}-Setup.exe");
+        if (info.Sha256 == null || !File.Exists(path)) return null;
+        lock (DownloadGate)
+            if (_download is { IsCompleted: false } && _downloadVersion == info.Version) return null;
+        try
+        {
+            await using var f = File.OpenRead(path);
+            return Convert.ToHexString(await SHA256.HashDataAsync(f)).Equals(info.Sha256, StringComparison.OrdinalIgnoreCase) ? path : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     private static string UpdateDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Translato.Update");
@@ -130,7 +181,7 @@ public static class Updates
     public static async Task DownloadForNextStartAsync(UpdateInfo info)
     {
         if (DownloadedVersion == info.Version) return;
-        var path = await DownloadAsync(info, _ => { });
+        var path = await SharedDownload(info);
         File.WriteAllText(MarkerPath, new JsonObject
         {
             ["version"] = info.Version,

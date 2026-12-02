@@ -62,7 +62,7 @@ public sealed class AppSettings
     public OverlayStyle Overlay { get; set; } = new();
     public bool CloseToTray { get; set; } = true;
     public bool StartWithWindows { get; set; }
-    public bool HideFromCapture { get; set; }
+    public bool ShowTranslationInCapture { get; set; }
     public bool FirstRunDone { get; set; }
     public bool AutoUpdate { get; set; } = true;
 }

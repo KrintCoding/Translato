@@ -243,25 +243,37 @@ public static partial class TextLayout
 
         foreach (var b in blocks)
         {
-            var others = obstacles.Where(o => !ReferenceEquals(o, b)).ToList();
-
-            b.RoomRight = others.Where(o => o.X0 >= b.X1 - 2 && SameRow(o, b)).Select(o => o.X0).DefaultIfEmpty(areaW).Min() - b.X0 - 8;
-            b.RoomLeft = b.X1 - others.Where(o => o.X1 <= b.X0 + 2 && SameRow(o, b)).Select(o => o.X1).DefaultIfEmpty(0).Max() - 8;
-            double spanX0 = b.X1 - b.RoomLeft, spanX1 = b.X0 + b.RoomRight;
-            b.RoomDown = others.Where(o => o.Y0 >= b.Y1 - 2 && Math.Min(o.X1, spanX1) - Math.Max(o.X0, spanX0) > 0)
-                .Select(o => o.Y0).DefaultIfEmpty(areaH).Min() - b.Y0 - 4;
-
             double tol = Math.Max(4, 0.6 * b.LineHeight);
-            var column = others.Where(o => !SameRow(o, b) && SimilarSize(o, b)).ToList();
+            var column = obstacles.Where(o => !ReferenceEquals(o, b) && !SameRow(o, b) && SimilarSize(o, b)).ToList();
+            var peers = b.Lines > 1 ? column.Where(o => o.Lines > 1).ToList() : column;
             bool left = column.Any(o => Math.Abs(o.X0 - b.X0) <= tol);
-            bool right = column.Any(o => Math.Abs(o.X1 - b.X1) <= tol);
-            bool center = column.Any(o => Math.Abs(o.CenterX - b.CenterX) <= tol);
+            bool right = peers.Any(o => Math.Abs(o.X1 - b.X1) <= tol);
+            bool center = peers.Any(o => Math.Abs(o.CenterX - b.CenterX) <= tol);
             bool centeredInArea = Math.Abs(b.CenterX - areaW / 2) < areaW * 0.06 && b.X0 > areaW * 0.08 && areaW - b.X1 > areaW * 0.08;
             b.Align = left ? TextAlign.Left
                 : right ? TextAlign.Right
                 : center ? TextAlign.Center
                 : b.Lines > 1 && !centeredInArea ? TextAlign.Left
                 : TextAlign.Center;
+        }
+
+        static double Grow(TextBlock o) => Math.Max(3, o.LineHeight * 0.22);
+        static bool GrowsLeft(TextBlock o) => o.Align != TextAlign.Left;
+        static bool GrowsRight(TextBlock o) => o.Align != TextAlign.Right;
+
+        foreach (var b in blocks)
+        {
+            var others = obstacles.Where(o => !ReferenceEquals(o, b)).ToList();
+
+            b.RoomRight = others.Where(o => o.X0 >= b.X1 - 2 && SameRow(o, b))
+                .Select(o => GrowsRight(b) && blocks.Contains(o) && GrowsLeft(o) ? Math.Max(b.X1 + 8, (b.X1 + o.X0) / 2 + 6 - Grow(b)) : o.X0)
+                .DefaultIfEmpty(areaW).Min() - b.X0 - 8;
+            b.RoomLeft = b.X1 - others.Where(o => o.X1 <= b.X0 + 2 && SameRow(o, b))
+                .Select(o => GrowsLeft(b) && blocks.Contains(o) && GrowsRight(o) ? Math.Min(b.X0 - 8, (o.X1 + b.X0) / 2 - 6 + Grow(b)) : o.X1)
+                .DefaultIfEmpty(0).Max() - 8;
+            double spanX0 = b.X1 - b.RoomLeft, spanX1 = b.X0 + b.RoomRight;
+            b.RoomDown = others.Where(o => o.Y0 >= b.Y1 - 2 && Math.Min(o.X1, spanX1) - Math.Max(o.X0, spanX0) > 0)
+                .Select(o => o.Y0).DefaultIfEmpty(areaH).Min() - b.Y0 - 4;
         }
 
         var sizes = blocks.Select(b => b.FontHeight > 0 ? b.FontHeight : b.LineHeight).ToArray();

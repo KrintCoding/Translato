@@ -46,7 +46,7 @@ public sealed class LiveToolbar : NativeWindow
     {
         Create("Translato.LiveToolbar", WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             WS_POPUP, new RECT(0, 0, 1, 1));
-        ExcludeFromCapture(Handle);
+        HideOverlayFromCapture(Handle);
     }
 
     private float Btn => 34 * _scale;

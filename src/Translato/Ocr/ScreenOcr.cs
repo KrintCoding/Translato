@@ -23,7 +23,7 @@ public sealed class ScreenOcr
 
     public async Task<List<TextBlock>> RecognizeAsync(RECT area, string sourceLang, OcrOptions options, CancellationToken ct = default)
     {
-        using var shot = WindowsOcr.Capture(area);
+        using var shot = WindowsOcr.CaptureUnderOverlay(area);
         return await RecognizeAsync(shot, sourceLang, options, ct);
     }
 

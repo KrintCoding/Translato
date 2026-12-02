@@ -57,11 +57,11 @@
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch x:Name="TrayToggle" Toggled="Tray_Toggled" />
                 </controls:SettingsCard>
-                <controls:SettingsCard Description="{l:Tr K=set.capture.desc}" Header="{l:Tr K=set.capture}">
+                <controls:SettingsCard Description="{l:Tr K=set.showcapture.desc}" Header="{l:Tr K=set.showcapture}">
                     <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xED1A;" />
+                        <FontIcon Glyph="&#xE890;" />
                     </controls:SettingsCard.HeaderIcon>
-                    <ToggleSwitch x:Name="CaptureToggle" Toggled="Capture_Toggled" />
+                    <ToggleSwitch x:Name="ShowCaptureToggle" Toggled="ShowCapture_Toggled" />
                 </controls:SettingsCard>
 
                 <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=upd.title}" />

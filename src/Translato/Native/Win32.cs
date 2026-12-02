@@ -234,6 +234,44 @@ public static class Win32
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandleW(string? name);
 
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
+    [DllImport("user32.dll")] public static extern IntPtr GetTopWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CURSORINFO
+    {
+        public int cbSize;
+        public int flags;
+        public IntPtr hCursor;
+        public POINT ptScreenPos;
+    }
+
+    public static bool CursorVisible()
+    {
+        var info = new CURSORINFO { cbSize = Marshal.SizeOf<CURSORINFO>() };
+        return !GetCursorInfo(ref info) || ((info.flags & 1) != 0 && info.hCursor != IntPtr.Zero);
+    }
+
+    public static IntPtr ForeignWindowAt(int x, int y)
+    {
+        uint own = (uint)Environment.ProcessId;
+        for (var h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero; h = GetWindow(h, 2))
+        {
+            if (!IsWindowVisible(h) || IsIconic(h)) continue;
+            GetWindowThreadProcessId(h, out var pid);
+            if (pid == own) continue;
+            if (((long)GetWindowLongPtr(h, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0) continue;
+            if (DwmGetWindowAttribute(h, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            if (!GetWindowRect(h, out var r) || x < r.Left || x >= r.Right || y < r.Top || y >= r.Bottom) continue;
+            return h;
+        }
+        return IntPtr.Zero;
+    }
 
     [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
 
@@ -282,9 +320,28 @@ public static class Win32
     }
 
     public static bool ExcludeFromCapture(IntPtr hwnd, bool exclude = true) =>
-        SetWindowDisplayAffinity(hwnd, exclude && !ShowInCapture ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+        SetWindowDisplayAffinity(hwnd, exclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
 
-    public static readonly bool ShowInCapture = Environment.GetEnvironmentVariable("TRANSLATO_SHOW_IN_CAPTURE") == "1";
+    private static readonly bool ForceShowInCapture = Environment.GetEnvironmentVariable("TRANSLATO_SHOW_IN_CAPTURE") == "1";
+    private static readonly HashSet<IntPtr> OverlayWindows = new();
+
+    public static bool ShowInCapture { get; private set; } = ForceShowInCapture;
+
+    public static void HideOverlayFromCapture(IntPtr hwnd)
+    {
+        lock (OverlayWindows) OverlayWindows.Add(hwnd);
+        ExcludeFromCapture(hwnd, !ShowInCapture);
+    }
+
+    public static void SetShowInCapture(bool show)
+    {
+        ShowInCapture = show || ForceShowInCapture;
+        lock (OverlayWindows)
+        {
+            OverlayWindows.RemoveWhere(h => !IsWindow(h));
+            foreach (var h in OverlayWindows) ExcludeFromCapture(h, !ShowInCapture);
+        }
+    }
 
     public static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 }

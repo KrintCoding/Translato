@@ -30,7 +30,7 @@ public sealed class LiveFrame : NativeWindow
     {
         Create("Translato.LiveFrame", WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
             WS_POPUP, new RECT(0, 0, 1, 1));
-        ExcludeFromCapture(Handle);
+        HideOverlayFromCapture(Handle);
     }
 
     private int Grip => (int)Math.Ceiling(7 * _scale);
