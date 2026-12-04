@@ -203,7 +203,21 @@ public sealed class TranslationService
             SocketErrorCode: System.Net.Sockets.SocketError.ConnectionRefused or System.Net.Sockets.SocketError.HostNotFound
                 or System.Net.Sockets.SocketError.NoData
         } } => Loc.T("err.refused"),
+        HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } h => Loc.F("err.network", SecureConnection(h)),
         HttpRequestException h => Loc.F("err.network", h.Message),
         _ => e.Message,
     });
+
+    private static string SecureConnection(HttpRequestException e)
+    {
+        var chain = new List<Exception>();
+        for (Exception? x = e; x != null; x = x.InnerException) chain.Add(x);
+        var all = string.Join(" ", chain.Select(x => x.Message));
+        var hint = all.Contains("NotTimeValid", StringComparison.Ordinal) ? Loc.T("err.ssl.time")
+            : chain.Any(x => x is System.Security.Authentication.AuthenticationException) && all.Contains("certificate", StringComparison.OrdinalIgnoreCase) ? Loc.T("err.ssl.cert")
+            : chain.Any(x => x is IOException or System.Net.Sockets.SocketException) ? Loc.T("err.ssl.reset")
+            : Loc.T("err.ssl.other");
+        var detail = chain.Count > 1 ? chain[^1].Message.Trim() : e.Message.Trim();
+        return $"{hint} ({detail})";
+    }
 }

@@ -35,7 +35,15 @@ public static class Updates
 
     private static HttpClient CreateClient()
     {
-        var c = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 5 })
+        var c = new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 5,
+            SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = Translato.Translation.RootCertificates.Validate,
+            },
+        })
         {
             Timeout = TimeSpan.FromMinutes(5),
         };

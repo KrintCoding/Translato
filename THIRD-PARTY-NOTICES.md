@@ -12,6 +12,7 @@ Translato is distributed under the GNU General Public License v3.0 or later (see
 | ONNX Runtime | MIT | https://github.com/microsoft/onnxruntime |
 | SkiaSharp | MIT | https://github.com/mono/SkiaSharp |
 | Clipper2 | BSL-1.0 | https://github.com/AngusJohnson/Clipper2 |
+| Mozilla root certificates (`Assets\cacert.pem`, extracted by curl), used when Windows lacks a root certificate | MPL-2.0 | https://curl.se/docs/caextract.html |
 | PaddleOCR models: PP-OCRv6 small (detection and multilingual recognition), PP-OCRv5 East Slavic and Korean recognition, text line orientation. ONNX conversion by RapidOCR. | Apache-2.0 | https://github.com/PaddlePaddle/PaddleOCR, https://github.com/RapidAI/RapidOCR |
 
 The license texts for the Windows App SDK, Windows ML, WebView2 SDK, .NET, Windows Community Toolkit, ONNX Runtime, SkiaSharp, Clipper2 and Apache-2.0 (RapidOcrNet and the PaddleOCR models) ship with Translato in the `licenses` folder next to `Translato.exe`. In an installed copy, that is `app\licenses` inside the installation folder. The Apache-2.0 text is also in this repository under [licenses/](licenses/). The NuGet packages and their versions are listed in `src/Translato/Translato.csproj`.

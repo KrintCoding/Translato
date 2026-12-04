@@ -21,6 +21,10 @@ internal static class Http
             MaxConnectionsPerServer = 12,
             AutomaticDecompression = DecompressionMethods.All,
             AllowAutoRedirect = false,
+            SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = RootCertificates.Validate,
+            },
         })
         {
             Timeout = TimeSpan.FromSeconds(45),
@@ -71,7 +75,17 @@ internal static class Http
         for (int attempt = 0; ; attempt++)
         {
             using var message = attempt == 0 ? req : Clone(req, content, contentHeaders);
-            using var resp = await Client.SendAsync(message, ct);
+            HttpResponseMessage sent;
+            try
+            {
+                sent = await Client.SendAsync(message, ct);
+            }
+            catch (HttpRequestException e) when (attempt == 0 && IsHandshakeDrop(e))
+            {
+                await Task.Delay(400, ct);
+                continue;
+            }
+            using var resp = sent;
             if ((int)resp.StatusCode is >= 300 and < 400)
                 throw new TranslationException(Loc.F("err.redirect", (int)resp.StatusCode));
             var body = await resp.Content.ReadAsStringAsync(ct);
@@ -84,6 +98,10 @@ internal static class Http
             return Parse(body);
         }
     }
+
+    private static bool IsHandshakeDrop(HttpRequestException e) =>
+        e.HttpRequestError == HttpRequestError.SecureConnectionError &&
+        e.InnerException is IOException or System.Net.Sockets.SocketException;
 
     private static bool IsTransient(HttpStatusCode code, string body) =>
         code is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable &&
