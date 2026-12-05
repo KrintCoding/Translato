@@ -93,12 +93,13 @@ public sealed class AppController
             SetStatus(StatusKind.Warning, Loc.T("status.noOcr"), Loc.F("status.noOcr.msg", Languages.Get(Settings.SourceLang).NativeName));
         else
             SetReady();
+    }
 
-        if (ScreenOcr.UseBuiltin)
-        {
-            var model = RapidEngine.ModelFor(Settings.SourceLang) ?? RapidEngine.Model.Multi;
-            _ = Task.Run(() => RapidEngine.Preload(model));
-        }
+    private static void WarmUpOcr()
+    {
+        if (!ScreenOcr.UseBuiltin) return;
+        var model = RapidEngine.ModelFor(Settings.SourceLang) ?? RapidEngine.Model.Multi;
+        _ = Task.Run(() => RapidEngine.Preload(model));
     }
 
     public void Shutdown()
@@ -131,6 +132,7 @@ public sealed class AppController
     {
         if (SelectionWindow.IsActive) return;
         Dismiss();
+        WarmUpOcr();
         SelectionWindow.Pick(AccentColor, (rect, shot) =>
         {
             if (rect is not { } r || shot == null)
@@ -190,6 +192,7 @@ public sealed class AppController
     public void PinArea()
     {
         if (SelectionWindow.IsActive) return;
+        WarmUpOcr();
         SelectionWindow.Pick(AccentColor, (rect, shot) =>
         {
             shot?.Dispose();
@@ -356,7 +359,7 @@ public sealed class AppController
             var all = shot != null
                 ? await Task.Run(() => _ocr.RecognizeAsync(shot, src, options, ct), ct)
                 : await Task.Run(() => _ocr.RecognizeAsync(a, src, options, ct), ct);
-            var blocks = all.Where(b => TextLayout.WorthTranslating(b.Text, src, tgt)).ToList();
+            var blocks = TextLayout.ToTranslate(all, src, tgt);
             bool detect = Languages.IsAuto(src);
             if (detect)
             {

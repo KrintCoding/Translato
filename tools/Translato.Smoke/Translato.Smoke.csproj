@@ -24,6 +24,7 @@
     <Compile Include="..\..\src\Translato\Ocr\RapidEngine.cs" Link="Linked\RapidEngine.cs" />
     <Compile Include="..\..\src\Translato\Ocr\ScreenOcr.cs" Link="Linked\ScreenOcr.cs" />
     <Content Include="..\..\src\Translato\OcrModels\*.*" Link="OcrModels\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Translato\Assets\Preview*.jpg" Link="Assets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\src\Translato\Native\Win32.cs" Link="Linked\Win32.cs" />
     <Compile Include="..\..\src\Translato\Native\WindowCapture.cs" Link="Linked\WindowCapture.cs" />
     <Compile Include="..\..\src\Translato\Native\NativeWindow.cs" Link="Linked\NativeWindow.cs" />

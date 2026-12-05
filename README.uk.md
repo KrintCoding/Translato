@@ -21,8 +21,7 @@
 ![x64](https://img.shields.io/badge/arch-x64-0078D4?style=flat-square)
 ![Ліцензія GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f?style=flat-square)
 ![.NET 10 · WinUI 3](https://img.shields.io/badge/.NET%2010-WinUI%203-512BD4?style=flat-square)
-![Інтерфейс 15 мовами](https://img.shields.io/badge/%D1%96%D0%BD%D1%82%D0%B5%D1%80%D1%84%D0%B5%D0%B9%D1%81-15%20%D0%BC%D0%BE%D0%B2-555?style=flat-square)
-![Без телеметрії](https://img.shields.io/badge/%D1%82%D0%B5%D0%BB%D0%B5%D0%BC%D0%B5%D1%82%D1%80%D1%96%D1%8F-%D0%BD%D0%B5%D0%BC%D0%B0%D1%94-555?style=flat-square)
+![Інтерфейс 15 мовами](https://img.shields.io/badge/%D1%96%D0%BD%D1%82%D0%B5%D1%80%D1%84%D0%B5%D0%B9%D1%81-15%20%D0%BC%D0%BE%D0%B2-F28C28?style=flat-square)
 
 <img src="https://flagcdn.com/20x15/gb.png" width="20" height="15" alt=""> [English](README.md) · <img src="https://flagcdn.com/20x15/ru.png" width="20" height="15" alt=""> [Русский](README.ru.md) · <img src="https://flagcdn.com/20x15/ua.png" width="20" height="15" alt=""> [Українська](README.uk.md)
 
@@ -30,7 +29,7 @@
 
 <br>
 
-<img src="docs/images/hero.png" alt="Ліворуч англійський субтитр, праворуч той самий кадр із російським перекладом поверх" width="100%" />
+<img src="docs/images/hero-uk.png" alt="Кадр із Red Dead Redemption 2: ліворуч англійський субтитр, праворуч той самий кадр з українським перекладом поверх" width="100%" />
 
 </div>
 
@@ -85,16 +84,16 @@ Mica, світла й темна теми, значок в області спо
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/ru-home.png" alt="Головна сторінка з мовою оригіналу й мовою перекладу" /></td>
-<td width="50%"><img src="docs/images/ru-look.png" alt="Сторінка «Вигляд перекладу» з попереднім переглядом" /></td>
+<td width="50%"><img src="docs/images/uk-home.png" alt="Головна сторінка з мовою оригіналу й мовою перекладу" /></td>
+<td width="50%"><img src="docs/images/uk-look.png" alt="Сторінка «Вигляд перекладу» з попереднім переглядом" /></td>
 </tr>
 <tr>
 <td align="center"><sub><b>Головна.</b> Мови й служба перекладу в одному місці</sub></td>
 <td align="center"><sub><b>Вигляд перекладу.</b> Кожну зміну одразу видно в попередньому перегляді</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/pinned-area.png" alt="Закріплена область із рамкою й панеллю кнопок" /></td>
-<td><img src="docs/images/ru-translation.png" alt="Сторінка служб перекладу" /></td>
+<td><img src="docs/images/pinned-area-uk.png" alt="Закріплена область із рамкою й панеллю кнопок" /></td>
+<td><img src="docs/images/uk-translation.png" alt="Сторінка служб перекладу" /></td>
 </tr>
 <tr>
 <td align="center"><sub><b>Закріплена область.</b> Наведіть вказівник, щоб змінити розмір, пересунути, призупинити або закрити</sub></td>
@@ -309,6 +308,5 @@ Translato — вільна програма за ліцензією [GNU GPL в�
 
 - Розпізнавання тексту використовує моделі [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0) у форматі ONNX від [RapidOCR](https://github.com/RapidAI/RapidOCR), їх запускають [RapidOcrNet](https://github.com/BobLd/RapidOcrNet) і [ONNX Runtime](https://github.com/microsoft/onnxruntime).
 - Безкоштовний переклад надає [MyMemory](https://mymemory.translated.net) від Translated.
-- У попередньому перегляді оформлення використано кадр із фільму *Tears of Steel*, © Blender Foundation | [mango.blender.org](https://mango.blender.org), ліцензія [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), кадр обрізано й зменшено.
 
 Усі сторонні компоненти та їхні ліцензії перелічено в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

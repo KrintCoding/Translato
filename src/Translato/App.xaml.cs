@@ -9,8 +9,23 @@ namespace Translato;
 public partial class App : Application
 {
     private static Mutex? _singleInstance;
+
+    public static bool ClaimSingleInstance()
+    {
+        _singleInstance = new Mutex(true, @"Local\Translato.SingleInstance", out bool first);
+        if (first) return true;
+        var existing = Win32.FindWindowW(TrayIcon.ClassName, null);
+        if (existing != IntPtr.Zero)
+        {
+            GetWindowThreadProcessId(existing, out uint pid);
+            AllowSetForegroundWindow(pid);
+            Win32.PostMessageW(existing, TrayIcon.ShowInstanceMessage, IntPtr.Zero, IntPtr.Zero);
+        }
+        return false;
+    }
     private TrayIcon? _tray;
     private TrayMenuWindow? _trayMenu;
+    private bool _creatingTrayMenu;
 
     public static MainWindow? MainWindow { get; private set; }
 
@@ -35,20 +50,6 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _singleInstance = new Mutex(true, @"Local\Translato.SingleInstance", out bool first);
-        if (!first)
-        {
-            var existing = Win32.FindWindowW(TrayIcon.ClassName, null);
-            if (existing != IntPtr.Zero)
-            {
-                GetWindowThreadProcessId(existing, out uint pid);
-                AllowSetForegroundWindow(pid);
-                Win32.PostMessageW(existing, TrayIcon.ShowInstanceMessage, IntPtr.Zero, IntPtr.Zero);
-            }
-            Exit();
-            return;
-        }
-
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
 
         SettingsStore.Load();
@@ -77,13 +78,23 @@ public partial class App : Application
         {
             if (_trayMenu == null)
             {
-                _trayMenu = new TrayMenuWindow();
-                _trayMenu.SelectRequested += AppController.Instance.SelectAndTranslate;
-                _trayMenu.FullScreenRequested += AppController.Instance.TranslateFullScreen;
-        _trayMenu.PinRequested += AppController.Instance.PinArea;
-        _trayMenu.ClearLiveRequested += AppController.Instance.ClearLiveAreas;
-                _trayMenu.OpenRequested += ShowMainWindow;
-                _trayMenu.ExitRequested += Quit;
+                if (_creatingTrayMenu) return;
+                _creatingTrayMenu = true;
+                try
+                {
+                    var menu = new TrayMenuWindow();
+                    menu.SelectRequested += AppController.Instance.SelectAndTranslate;
+                    menu.FullScreenRequested += AppController.Instance.TranslateFullScreen;
+                    menu.PinRequested += AppController.Instance.PinArea;
+                    menu.ClearLiveRequested += AppController.Instance.ClearLiveAreas;
+                    menu.OpenRequested += ShowMainWindow;
+                    menu.ExitRequested += Quit;
+                    _trayMenu = menu;
+                }
+                finally
+                {
+                    _creatingTrayMenu = false;
+                }
             }
             _trayMenu.ShowAtCursor();
         };
@@ -94,9 +105,23 @@ public partial class App : Application
         if (!startInTray) ShowMainWindow();
     }
 
+    private bool _creatingMainWindow;
+
     public void ShowMainWindow()
     {
-        MainWindow ??= new MainWindow();
+        if (MainWindow == null)
+        {
+            if (_creatingMainWindow) return;
+            _creatingMainWindow = true;
+            try
+            {
+                MainWindow = new MainWindow();
+            }
+            finally
+            {
+                _creatingMainWindow = false;
+            }
+        }
         MainWindow.BringToFront();
     }
 

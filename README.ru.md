@@ -21,8 +21,7 @@
 ![x64](https://img.shields.io/badge/arch-x64-0078D4?style=flat-square)
 ![Лицензия GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f?style=flat-square)
 ![.NET 10 · WinUI 3](https://img.shields.io/badge/.NET%2010-WinUI%203-512BD4?style=flat-square)
-![Интерфейс на 15 языках](https://img.shields.io/badge/%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D1%84%D0%B5%D0%B9%D1%81-15%20%D1%8F%D0%B7%D1%8B%D0%BA%D0%BE%D0%B2-555?style=flat-square)
-![Без телеметрии](https://img.shields.io/badge/%D1%82%D0%B5%D0%BB%D0%B5%D0%BC%D0%B5%D1%82%D1%80%D0%B8%D1%8F-%D0%BD%D0%B5%D1%82-555?style=flat-square)
+![Интерфейс на 15 языках](https://img.shields.io/badge/%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D1%84%D0%B5%D0%B9%D1%81-15%20%D1%8F%D0%B7%D1%8B%D0%BA%D0%BE%D0%B2-F28C28?style=flat-square)
 
 <img src="https://flagcdn.com/20x15/gb.png" width="20" height="15" alt=""> [English](README.md) · <img src="https://flagcdn.com/20x15/ru.png" width="20" height="15" alt=""> [Русский](README.ru.md) · <img src="https://flagcdn.com/20x15/ua.png" width="20" height="15" alt=""> [Українська](README.uk.md)
 
@@ -30,7 +29,7 @@
 
 <br>
 
-<img src="docs/images/hero.png" alt="Слева английский субтитр, справа тот же кадр с русским переводом поверх" width="100%" />
+<img src="docs/images/hero-ru.png" alt="Кадр из Red Dead Redemption 2: слева английский субтитр, справа тот же кадр с русским переводом поверх" width="100%" />
 
 </div>
 
@@ -93,7 +92,7 @@ Mica, светлая и тёмная темы, значок в области у
 <td align="center"><sub><b>Вид перевода.</b> Каждое изменение сразу видно в предпросмотре</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/pinned-area.png" alt="Закреплённая область с рамкой и панелью кнопок" /></td>
+<td><img src="docs/images/pinned-area-ru.png" alt="Закреплённая область с рамкой и панелью кнопок" /></td>
 <td><img src="docs/images/ru-translation.png" alt="Страница сервисов перевода" /></td>
 </tr>
 <tr>
@@ -307,6 +306,5 @@ Translato — свободная программа под лицензией [G
 
 - Распознавание текста использует модели [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0) в формате ONNX от [RapidOCR](https://github.com/RapidAI/RapidOCR), их запускают [RapidOcrNet](https://github.com/BobLd/RapidOcrNet) и [ONNX Runtime](https://github.com/microsoft/onnxruntime).
 - Бесплатный перевод предоставляет [MyMemory](https://mymemory.translated.net) от Translated.
-- В предпросмотре оформления используется кадр из фильма *Tears of Steel*, © Blender Foundation | [mango.blender.org](https://mango.blender.org), лицензия [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), кадр обрезан и уменьшен.
 
 Все сторонние компоненты и их лицензии перечислены в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

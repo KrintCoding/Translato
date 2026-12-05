@@ -49,7 +49,15 @@ public static partial class TextLayout
 
     public readonly record struct Word(string Text, double X0, double Y0, double X1, double Y1);
 
-    public static List<TextBlock> BuildBlocks(IEnumerable<List<Word>> ocrLines, bool noSpaces)
+    public static bool Wide(char c) =>
+        LanguageDetector.Of(c) is LanguageDetector.Script.Han or LanguageDetector.Script.Kana or LanguageDetector.Script.Thai ||
+        c is >= '　' and <= '〿' || c is >= '＀' and <= '￯';
+
+    private static string Gap(string before, string after, bool noSpaces, bool mixed) =>
+        !mixed ? (noSpaces ? "" : " ")
+        : before.Length > 0 && after.Length > 0 && (Wide(before[^1]) || Wide(after[0])) ? "" : " ";
+
+    public static List<TextBlock> BuildBlocks(IEnumerable<List<Word>> ocrLines, bool noSpaces, bool mixed = false)
     {
         var lines = new List<Line>();
         foreach (var words in ocrLines)
@@ -74,7 +82,7 @@ public static partial class TextLayout
                 }
                 else
                 {
-                    if (!noSpaces) sb.Append(' ');
+                    sb.Append(Gap(sb.ToString(), w.Text, noSpaces, mixed));
                     cur.X1 = Math.Max(cur.X1, w.X1);
                     cur.Y0 = Math.Min(cur.Y0, w.Y0);
                     cur.Y1 = Math.Max(cur.Y1, w.Y1);
@@ -87,7 +95,7 @@ public static partial class TextLayout
                 lines.Add(cur);
             }
         }
-        return GroupLines(lines.Where(l => l.Text.Trim().Length > 0).ToList(), noSpaces);
+        return GroupLines(lines.Where(l => l.Text.Trim().Length > 0).ToList(), noSpaces, mixed);
     }
 
     [GeneratedRegex(@"^\s*([•·●▪■◆►▶\-–—*]|\[|\+\d|\(?\d{1,3}[.)]\s|[A-Za-z][.)]\s)")]
@@ -100,7 +108,7 @@ public static partial class TextLayout
     {
         var last = g.Last;
         double gap = ln.Y0 - last.Y1;
-        if (gap < -0.3 * g.H || gap > 0.8 * g.H) return false;
+        if (ln.Y0 - last.Y0 < 0.5 * g.H || gap > 0.8 * g.H) return false;
         double ratio = ln.H / Math.Max(1.0, g.H);
         if (ratio < 0.7 || ratio > 1.4) return false;
         bool leftAligned = Math.Abs(ln.X0 - last.X0) <= 1.5 * g.H;
@@ -110,7 +118,8 @@ public static partial class TextLayout
         if (ItemStart().IsMatch(ln.Text)) return false;
 
         bool longEnough = noSpaces ? last.Text.Length >= 8 : last.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 4;
-        if (!longEnough) return false;
+        if (!longEnough && !noSpaces && !(StartsLower(ln.Text) || BothCaps(last.Text, ln.Text) && !SentenceEnd().IsMatch(last.Text.TrimEnd()))) return false;
+        if (!longEnough && noSpaces) return false;
 
         if (last.W < 0.6 * ln.W) return false;
 
@@ -123,7 +132,7 @@ public static partial class TextLayout
         {
             var first = ln.Text.TrimStart();
             var firstWord = first.Split(' ', 2)[0];
-            bool capital = first.Length > 0 && char.IsUpper(first[0]) && firstWord != "I" && !firstWord.StartsWith("I'");
+            bool capital = first.Length > 0 && char.IsUpper(first[0]) && firstWord != "I" && !firstWord.StartsWith("I'") && !BothCaps(lastText, first);
             bool lastOpen = lastText.Length > 0 && (lastText[^1] is ',' or '-' or '–' or '—' or '(' || char.IsLower(lastText[^1]) && EndsWithJoiner(lastText));
             if (capital && !lastEndsSentence && !lastOpen) return false;
 
@@ -135,6 +144,18 @@ public static partial class TextLayout
         return true;
     }
 
+    private static bool StartsLower(string text)
+    {
+        var t = text.TrimStart();
+        return t.Length > 0 && char.IsLower(t[0]);
+    }
+
+    private static bool BothCaps(string a, string b)
+    {
+        static bool Caps(string s) => s.Count(char.IsLetter) >= 2 && !s.Any(char.IsLower);
+        return Caps(a) && Caps(b);
+    }
+
     private static bool EndsWithJoiner(string text)
     {
         var lastWord = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.ToLowerInvariant() ?? "";
@@ -142,7 +163,7 @@ public static partial class TextLayout
             or "и" or "в" or "на" or "с" or "к" or "по" or "о" or "а" or "но" or "или" or "для" or "из" or "от" or "что";
     }
 
-    private static List<TextBlock> GroupLines(List<Line> lines, bool noSpaces)
+    private static List<TextBlock> GroupLines(List<Line> lines, bool noSpaces, bool mixed)
     {
         lines.Sort((a, b) => a.Y0 != b.Y0 ? a.Y0.CompareTo(b.Y0) : a.X0.CompareTo(b.X0));
         var groups = new List<Group>();
@@ -171,9 +192,19 @@ public static partial class TextLayout
         }
         return groups.Select(g => new TextBlock
         {
-            Text = string.Join(noSpaces ? "" : " ", g.Texts),
+            Text = StripIcon(g.Texts.Skip(1).Aggregate(g.Texts[0], (acc, t) => acc + Gap(acc, t, noSpaces, mixed) + t)),
             X0 = g.X0, Y0 = g.Y0, X1 = g.X1, Y1 = g.Y1, LineHeight = g.H, Lines = g.Texts.Count, FontHeight = Median(g.Ests),
         }).ToList();
+    }
+
+    private static string StripIcon(string text)
+    {
+        var t = text.TrimStart();
+        if (t.Length > 2 && char.IsWhiteSpace(t[1]) && t[0] is not ('©' or '®' or '™' or '+' or '-' or '−' or '±' or '=' or '<' or '>' or '~' or '|') &&
+            char.GetUnicodeCategory(t[0]) is System.Globalization.UnicodeCategory.OtherSymbol or System.Globalization.UnicodeCategory.MathSymbol &&
+            t.Skip(2).Any(char.IsLetter))
+            return t[2..].TrimStart();
+        return text;
     }
 
     private const string Ascenders = "bdfhiklt0123456789ÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜбйё!?%&#@";
@@ -221,11 +252,36 @@ public static partial class TextLayout
         return 1.0 - (double)prev[y.Length] / longer >= threshold;
     }
 
-    public static bool WorthTranslating(string text, string sourceLang, string targetLang)
+    public static List<TextBlock> ToTranslate(IEnumerable<TextBlock> blocks, string sourceLang, string targetLang)
+    {
+        var list = blocks.ToList();
+        string? page = Languages.IsAuto(sourceLang) ? PageLanguage(list) : null;
+        return list.Where(b => WorthTranslating(b.Text, sourceLang, targetLang, page)).ToList();
+    }
+
+    private static string? PageLanguage(List<TextBlock> list)
+    {
+        var votes = list.Where(b => b.Text.Count(char.IsLetter) >= 12)
+            .Select(b => (Lang: LanguageDetector.Detect(b.Text), Weight: b.Text.Count(char.IsLetter)))
+            .Where(v => v.Lang != null)
+            .GroupBy(v => Languages.Primary(v.Lang!))
+            .Select(g => (g.First().Lang, Weight: g.Sum(v => v.Weight)))
+            .OrderByDescending(v => v.Weight)
+            .ToList();
+        return votes.Count > 0 ? votes[0].Lang : LanguageDetector.Detect(string.Join(' ', list.Select(b => b.Text)));
+    }
+
+    public static bool WorthTranslating(string text, string sourceLang, string targetLang, string? pageLang = null)
     {
         int letters = text.Count(char.IsLetter);
         if (letters < 2) return false;
-        if (Languages.IsAuto(sourceLang)) return !LanguageDetector.IsInLanguage(text, targetLang);
+        if (Languages.IsAuto(sourceLang))
+        {
+            if (!LanguageDetector.IsInLanguage(text, targetLang)) return true;
+            return letters < 12 && pageLang != null && Languages.Primary(pageLang) != Languages.Primary(targetLang) &&
+                   LanguageDetector.ScriptOf(pageLang) == LanguageDetector.ScriptOf(targetLang) &&
+                   !LanguageDetector.HasMarkersOf(text, targetLang);
+        }
         var targetScript = LanguageDetector.ScriptOf(targetLang);
         return LanguageDetector.ScriptOf(sourceLang) == targetScript || LanguageDetector.MainScript(text) != targetScript;
     }
@@ -234,6 +290,9 @@ public static partial class TextLayout
     {
         static bool SameRow(TextBlock a, TextBlock b) =>
             Math.Min(a.Y1, b.Y1) - Math.Max(a.Y0, b.Y0) > 0.4 * Math.Min(a.LineHeight, b.LineHeight);
+
+        static bool Near(TextBlock o, TextBlock b) =>
+            SameRow(o, b) || (o.Y1 > b.Y0 - 1.2 * b.LineHeight && o.Y0 < b.Y1 + 1.2 * b.LineHeight);
 
         static bool SimilarSize(TextBlock a, TextBlock b)
         {
@@ -265,11 +324,13 @@ public static partial class TextLayout
         {
             var others = obstacles.Where(o => !ReferenceEquals(o, b)).ToList();
 
-            b.RoomRight = others.Where(o => o.X0 >= b.X1 - 2 && SameRow(o, b))
-                .Select(o => GrowsRight(b) && blocks.Contains(o) && GrowsLeft(o) ? Math.Max(b.X1 + 8, (b.X1 + o.X0) / 2 + 6 - Grow(b)) : o.X0)
+            b.RoomRight = others.Where(o => o.X0 >= b.X1 - 2 && Near(o, b))
+                .Select(o => !SameRow(o, b) ? o.X0
+                    : GrowsRight(b) && blocks.Contains(o) && GrowsLeft(o) ? Math.Max(b.X1 + 8, (b.X1 + o.X0) / 2 + 6 - Grow(b)) : o.X0)
                 .DefaultIfEmpty(areaW).Min() - b.X0 - 8;
-            b.RoomLeft = b.X1 - others.Where(o => o.X1 <= b.X0 + 2 && SameRow(o, b))
-                .Select(o => GrowsLeft(b) && blocks.Contains(o) && GrowsRight(o) ? Math.Min(b.X0 - 8, (o.X1 + b.X0) / 2 - 6 + Grow(b)) : o.X1)
+            b.RoomLeft = b.X1 - others.Where(o => o.X1 <= b.X0 + 2 && Near(o, b))
+                .Select(o => !SameRow(o, b) ? o.X1
+                    : GrowsLeft(b) && blocks.Contains(o) && GrowsRight(o) ? Math.Min(b.X0 - 8, (o.X1 + b.X0) / 2 - 6 + Grow(b)) : o.X1)
                 .DefaultIfEmpty(0).Max() - 8;
             double spanX0 = b.X1 - b.RoomLeft, spanX1 = b.X0 + b.RoomRight;
             b.RoomDown = others.Where(o => o.Y0 >= b.Y1 - 2 && Math.Min(o.X1, spanX1) - Math.Max(o.X0, spanX0) > 0)

@@ -21,8 +21,11 @@ public static class RapidEngine
         ReturnWordBox = true,
     };
 
-    private static readonly Dictionary<Model, Lazy<RapidOcr>> Engines =
-        Enum.GetValues<Model>().ToDictionary(m => m, m => new Lazy<RapidOcr>(() => Load(m), LazyThreadSafetyMode.ExecutionAndPublication));
+    private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(10);
+    private static readonly object Gate = new();
+    private static readonly Dictionary<Model, RapidOcr> Engines = new();
+    private static Timer? _idleTimer;
+    private static long _lastUse;
 
     public static bool IsInstalled => File.Exists(Path.Combine(Dir, "PP-OCRv6_rec_small.onnx"));
 
@@ -41,6 +44,10 @@ public static class RapidEngine
 
     public static void Preload(Model m)
     {
+        lock (Gate)
+        {
+            if (Engines.ContainsKey(m)) return;
+        }
         try
         {
             Get(m);
@@ -60,7 +67,30 @@ public static class RapidEngine
         }
     }
 
-    private static RapidOcr Get(Model m) => Engines[m].Value;
+    private static RapidOcr Get(Model m)
+    {
+        lock (Gate)
+        {
+            _lastUse = Environment.TickCount64;
+            if (!Engines.TryGetValue(m, out var engine)) Engines[m] = engine = Load(m);
+            _idleTimer ??= new Timer(_ => UnloadIdle(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+            return engine;
+        }
+    }
+
+    private static void UnloadIdle()
+    {
+        lock (Gate)
+        {
+            if (Engines.Count == 0 || Environment.TickCount64 - _lastUse < IdleLimit.TotalMilliseconds) return;
+            foreach (var engine in Engines.Values)
+                lock (engine) engine.Dispose();
+            Engines.Clear();
+            _idleTimer?.Dispose();
+            _idleTimer = null;
+        }
+        GC.Collect();
+    }
 
     private static RapidOcr Load(Model m)
     {
@@ -116,7 +146,9 @@ public static class RapidEngine
         foreach (var (block, text, rawBox, tight) in found)
         {
             double tx0 = tight.X0, tx1 = tight.X1, ty0 = tight.Y0;
-            double ty1 = Math.Max(ty0 + 1, ty0 + (rawBox.Y1 - rawBox.Y0) * ratio);
+            double ty1 = tight.Y1 < rawBox.Y1 - 0.5 || tight.Y0 > rawBox.Y0 + 0.5
+                ? tight.Y1
+                : Math.Max(ty0 + 1, ty0 + (rawBox.Y1 - rawBox.Y0) * ratio);
             var words = block.WordResults?
                 .Where(w => !string.IsNullOrWhiteSpace(w.Text))
                 .Select(w =>
@@ -193,18 +225,52 @@ public static class RapidEngine
         edge.Sort();
         int back = edge[edge.Count / 2];
 
-        var rows = new int[bh];
-        var cols = new int[bw];
+        var ink = new bool[bh, bw];
         for (int y = y0; y < y1; y++)
             for (int x = x0; x < x1; x++)
-                if (Math.Abs(Lum(x, y) - back) > 60)
+                ink[y - y0, x - x0] = Math.Abs(Lum(x, y) - back) > 60;
+        var ruleCol = new bool[bw];
+        for (int x = 0; x < bw; x++)
+        {
+            int run = 0, best = 0;
+            for (int y = 0; y < bh; y++) best = Math.Max(best, run = ink[y, x] ? run + 1 : 0);
+            ruleCol[x] = best >= 0.7 * bh;
+        }
+        var cols = new int[bw];
+        var rows = new int[bh];
+        for (int y = 0; y < bh; y++)
+        {
+            int run = 0, best = 0;
+            for (int x = 0; x < bw; x++)
+                if (ink[y, x])
                 {
-                    rows[y - y0]++;
-                    cols[x - x0]++;
+                    if (!ruleCol[x]) rows[y]++;
+                    best = Math.Max(best, ++run);
                 }
+                else run = 0;
+            if (best >= 0.9 * bw) rows[y] = 0;
+        }
 
         int rowMin = Math.Max(1, bw / 100), colMin = 1;
-        int top = Array.FindIndex(rows, r => r >= rowMin), bottom = Array.FindLastIndex(rows, r => r >= rowMin);
+        int peak = bh / 4;
+        for (int y = bh / 4; y < bh - bh / 4; y++)
+            if (rows[y] > rows[peak]) peak = y;
+        if (rows[peak] < rowMin) return (fx0, fy0, fx1, fy1);
+        int core = Math.Max(rowMin, rows[peak] / 6);
+        int top = peak, bottom = peak;
+        while (top > 0 && rows[top - 1] >= core) top--;
+        while (bottom < bh - 1 && rows[bottom + 1] >= core) bottom++;
+        int reach = Math.Max(2, (int)Math.Ceiling(0.6 * (bottom - top + 1)));
+        int coreTop = top, coreBottom = bottom;
+        while (top > 0 && coreTop - top < reach && rows[top - 1] > 0) top--;
+        while (bottom < bh - 1 && bottom - coreBottom < reach && rows[bottom + 1] > 0) bottom++;
+        for (int x = 0; x < bw; x++)
+        {
+            cols[x] = 0;
+            if (ruleCol[x]) continue;
+            for (int y = top; y <= bottom; y++)
+                if (ink[y, x]) cols[x]++;
+        }
         int left = Array.FindIndex(cols, c => c >= colMin), right = Array.FindLastIndex(cols, c => c >= colMin);
         if (top < 0 || left < 0) return (fx0, fy0, fx1, fy1);
         if (bottom - top + 1 >= bh - 1 && right - left + 1 >= bw - 1) return (fx0, fy0, fx1, fy1);

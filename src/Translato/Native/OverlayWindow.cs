@@ -86,9 +86,15 @@ public sealed class OverlayWindow : NativeWindow
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         var labels = blocks.Select(b => Fit(g, b, style)).ToList();
         Harmonize(g, labels, style);
+        SeparateX(g, labels, style);
         Separate(g, labels, style);
-        foreach (var l in labels) Paint(g, l, ox, oy, style);
+        foreach (var l in labels) Paint(g, l, ox, oy, style, paintText: false);
+        foreach (var l in labels) Paint(g, l, ox, oy, style, paintBack: false);
     }
+
+    private static float InkTop(Label l) => l.Rect.Y + (l.Rect.Height - l.Ms.Height) / 2 + 0.28f * l.Size;
+
+    private static float InkBottom(Label l) => l.Rect.Y + (l.Rect.Height + l.Ms.Height) / 2 - 0.03f * l.Size;
 
     private static void Harmonize(Graphics g, List<Label> labels, OverlayStyle style)
     {
@@ -106,7 +112,36 @@ public sealed class OverlayWindow : NativeWindow
             float target = sizes[sizes.Count / 2];
             if (Math.Abs(target - a.Size) < 0.5f) continue;
             var candidate = Fit(g, a.B, style, fixedSize: target);
-            if (target < a.Size || candidate.Ms.Height <= a.Ms.Height * 1.3f) labels[i] = candidate;
+            if (target < a.Size || (candidate.Ms.Height <= a.Ms.Height * 1.3f && candidate.Ms.Height / target <= a.Ms.Height / a.Size * 1.15f))
+                labels[i] = candidate;
+        }
+    }
+
+    private static void SeparateX(Graphics g, List<Label> labels, OverlayStyle style)
+    {
+        static bool Row(Label a, Label b) =>
+            Math.Min(a.B.Y1, b.B.Y1) - Math.Max(a.B.Y0, b.B.Y0) > 0.4 * Math.Min(a.B.LineHeight, b.B.LineHeight);
+        foreach (int i in Enumerable.Range(0, labels.Count).OrderBy(i => labels[i].B.X0).ToList())
+        {
+            int next = Enumerable.Range(0, labels.Count)
+                .Where(j => j != i && labels[j].B.X0 >= labels[i].B.X1 - 2 && Row(labels[i], labels[j]))
+                .OrderBy(j => labels[j].B.X0).DefaultIfEmpty(-1).First();
+            if (next < 0) continue;
+            var a = labels[i];
+            var b = labels[next];
+            if (a.Rect.Right <= b.Rect.Left - 2) continue;
+            float mid = (float)(a.B.X1 + b.B.X0) / 2;
+            if (a.Rect.Right > mid - 1)
+                labels[i] = a = Fit(g, a.B, style, floor: Math.Max(9, a.Base * 0.7f), maxWidth: mid - 2 - a.Rect.Left);
+            if (b.Rect.Left < mid + 1)
+                labels[next] = b = Fit(g, b.B, style, floor: Math.Max(9, b.Base * 0.7f), maxWidth: b.Rect.Right - mid - 2);
+            float d = a.Rect.Right + 2 - b.Rect.Left;
+            if (d > 0)
+            {
+                var moved = b.Rect with { X = b.Rect.X + d };
+                if (!labels.Where((o, k) => k != i && k != next).Any(o => o.Rect.IntersectsWith(moved)))
+                    labels[next] = b with { Rect = moved };
+            }
         }
     }
 
@@ -121,39 +156,46 @@ public sealed class OverlayWindow : NativeWindow
                 int j = order[m];
                 var upper = labels[j];
                 var lower = labels[i];
-                if (lower.B.Y0 < upper.B.Y1 - 2) continue;
+                if (lower.B.Y0 < upper.B.CenterY) continue;
                 if (Math.Min(upper.Rect.Right, lower.Rect.Right) - Math.Max(upper.Rect.Left, lower.Rect.Left) <= 2) continue;
-                float over = upper.Rect.Bottom - lower.Rect.Top;
+                float over = InkBottom(upper) - InkTop(lower) + 1;
                 if (over <= 1) continue;
                 if (upper.B.Lines > 1 && upper.Size > upper.Base * 0.6f + 0.5f)
                 {
                     var tighter = Fit(g, upper.B, style, floor: Math.Max(10, upper.Base * 0.6f), maxHeight: lower.Rect.Top - upper.Rect.Top);
+                    tighter = tighter with { Rect = tighter.Rect with { Y = upper.Rect.Y } };
                     if (tighter.Rect.Bottom < upper.Rect.Bottom)
                     {
                         labels[j] = upper = tighter;
-                        over = upper.Rect.Bottom - lower.Rect.Top;
+                        over = InkBottom(upper) - InkTop(lower) + 1;
                         if (over <= 1) continue;
                     }
                 }
-                labels[i] = lower with { Rect = lower.Rect with { Y = lower.Rect.Y + over + 1 } };
+                labels[i] = lower with { Rect = lower.Rect with { Y = lower.Rect.Y + over + 1 + 0.2f * Math.Min(upper.Size, lower.Size) } };
             }
         }
     }
 
-    private static Bitmap? _previewScene;
+    public sealed record PreviewScene(string Asset, string Original, string SampleKey, RectangleF Box, int Lines, float Em);
 
-    private static Bitmap? PreviewScene
+    public static readonly PreviewScene RdrScene = new("PreviewRdr.jpg", "Arthur: It would mean a lot to me…",
+        "set.preview.sample.rdr", new RectangleF(0.296f, 0.911f, 0.413f, 0.038f), 1, 0.0258f);
+
+    public static readonly PreviewScene LisScene = new("PreviewLis.jpg", "分かった 信じる。 だってあたしは 何があってもマックスの親友だからな",
+        "set.preview.sample.lis", new RectangleF(0.0705f, 0.8196f, 0.862f, 0.1488f), 2, 0.0307f);
+
+    public static PreviewScene PreviewFor(string uiLang) => uiLang is "ru" or "uk" or "ja" ? RdrScene : LisScene;
+
+    private static readonly Dictionary<string, Bitmap?> _sceneImages = [];
+
+    private static Bitmap? SceneImage(string asset)
     {
-        get
-        {
-            if (_previewScene != null) return _previewScene;
-            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "PreviewScene.jpg");
-            if (File.Exists(path)) _previewScene = new Bitmap(path);
-            return _previewScene;
-        }
+        if (_sceneImages.TryGetValue(asset, out var cached)) return cached;
+        var path = Path.Combine(AppContext.BaseDirectory, "Assets", asset);
+        return _sceneImages[asset] = File.Exists(path) ? new Bitmap(path) : null;
     }
 
-    public static Bitmap RenderPreview(OverlayStyle style, int width, int height, string original, string? translated)
+    public static Bitmap RenderPreview(OverlayStyle style, int width, int height, PreviewScene scene, string? translated)
     {
         var bmp = new Bitmap(width, height, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
@@ -161,46 +203,24 @@ public sealed class OverlayWindow : NativeWindow
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
 
-        if (PreviewScene is { } scene)
-        {
-            float k = Math.Max((float)width / scene.Width, (float)height / scene.Height);
-            float sw = scene.Width * k, sh = scene.Height * k;
-            g.DrawImage(scene, (width - sw) / 2, (height - sh) / 2, sw, sh);
-        }
+        if (SceneImage(scene.Asset) is { } image) g.DrawImage(image, 0, 0, width, height);
         else
         {
             using var sky = new LinearGradientBrush(new Rectangle(0, 0, width, height), Color.FromArgb(39, 72, 110), Color.FromArgb(20, 37, 30), 90f);
             g.FillRectangle(sky, 0, 0, width, height);
         }
 
-        float fontPx = Math.Max(12, width / 20f);
-        using var family = new FontFamily("Segoe UI");
-        using var fmt = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center };
-        using var font = new Font(family, fontPx, FontStyle.Bold, GraphicsUnit.Pixel);
-        float maxW = width * 0.86f, outlinePx = Math.Max(2, fontPx / 7);
-        var size = g.MeasureString(original, font, new SizeF(maxW, height), fmt);
-        var layout = new RectangleF((width - maxW) / 2, height - size.Height * 1.25f - height * 0.13f, maxW, size.Height * 1.3f);
-        RectangleF textRect;
-        using (var path = new GraphicsPath())
-        {
-            path.AddString(original, family, (int)FontStyle.Bold, fontPx, layout, fmt);
-            var bounds = path.GetBounds();
-            textRect = RectangleF.Inflate(bounds, outlinePx, outlinePx);
-            using var pen = new Pen(Color.Black, outlinePx) { LineJoin = LineJoin.Round };
-            g.DrawPath(pen, path);
-            g.FillPath(Brushes.White, path);
-        }
-
         if (translated != null)
         {
-            int lines = Math.Max(1, (int)Math.Round(size.Height / font.GetHeight(g)));
+            float fontPx = scene.Em * width;
+            var box = new RectangleF(scene.Box.X * width, scene.Box.Y * height, scene.Box.Width * width, scene.Box.Height * height);
             var block = new TextBlock
             {
-                Text = original, Translation = translated, Lines = lines,
-                X0 = textRect.X, Y0 = textRect.Y, X1 = textRect.Right, Y1 = textRect.Bottom,
-                LineHeight = fontPx, FontHeight = fontPx, Align = TextAlign.Center,
-                RoomRight = width - textRect.X - 8, RoomLeft = textRect.Right - 8, RoomDown = height - textRect.Y - 8 - style.Outline * 2,
-                SampledBack = AverageColor(bmp, Rectangle.Round(RectangleF.Inflate(textRect, fontPx * 0.4f, fontPx * 0.3f))),
+                Text = scene.Original, Translation = translated, Lines = scene.Lines,
+                X0 = box.X, Y0 = box.Y, X1 = box.Right, Y1 = box.Bottom,
+                LineHeight = box.Height / scene.Lines, FontHeight = fontPx, Align = TextAlign.Center,
+                RoomRight = width - box.X - 8, RoomLeft = box.Right - 8, RoomDown = height - box.Y - 8 - style.Outline * 2,
+                SampledBack = AverageColor(bmp, Rectangle.Round(RectangleF.Inflate(box, fontPx * 0.4f, fontPx * 0.3f))),
                 SampledFore = Color.White,
             };
             DrawLabel(g, block, 0, 0, style);
@@ -239,13 +259,22 @@ public sealed class OverlayWindow : NativeWindow
         return format;
     }
 
-    private static Label Fit(Graphics g, TextBlock b, OverlayStyle st, float? floor = null, float? fixedSize = null, double? maxHeight = null)
+    private static Label Fit(Graphics g, TextBlock b, OverlayStyle st, float? floor = null, float? fixedSize = null, double? maxHeight = null, double? maxWidth = null)
     {
         float outline = (float)Math.Clamp(st.Outline, 0, 8);
         float padX = 5 + outline, padY = 3 + outline / 2;
         double grow = Math.Max(3, b.LineHeight * 0.22);
         double bw = b.Width + 2 * grow, bh = b.Height + 2 * grow;
         double fh = b.FontHeight > 0 ? b.FontHeight : b.LineHeight;
+        var family = FontRegistry.Get(st.FontFamily);
+        var style = FontRegistry.SafeStyle(family, st.Bold ? FontStyle.Bold : FontStyle.Regular);
+        if (b.Lines <= 1 && b.Text.Trim().Length >= 3)
+        {
+            using var probe = new Font(family, 100, FontRegistry.SafeStyle(family, FontStyle.Regular), GraphicsUnit.Pixel);
+            using var typo = new StringFormat(StringFormat.GenericTypographic);
+            float per = g.MeasureString(b.Text.Trim(), probe, 100000, typo).Width / 100;
+            if (per > 0) fh = Math.Min(fh, Math.Max(b.Width / per * 1.2, 0.5 * fh));
+        }
         float baseSize = (float)Math.Clamp(fh * st.FontScale, 10, 120);
         float minSize = floor ?? Math.Min(baseSize, Math.Max(11, baseSize * (b.Lines <= 1 ? 0.8f : 0.72f)));
         float size = fixedSize ?? baseSize;
@@ -257,12 +286,11 @@ public sealed class OverlayWindow : NativeWindow
             TextAlign.Center => bw + spaceLeft + spaceRight,
             _ => bw + spaceRight,
         };
+        if (maxWidth != null) avail = Math.Min(avail, maxWidth.Value);
         double limit = Math.Max(20, avail - 2 * padX);
         double maxH = maxHeight ?? Math.Max(b.RoomDown + grow, bh);
 
         var text = string.IsNullOrWhiteSpace(b.Translation) ? b.Text : b.Translation;
-        var family = FontRegistry.Get(st.FontFamily);
-        var style = FontRegistry.SafeStyle(family, st.Bold ? FontStyle.Bold : FontStyle.Regular);
         using var format = LabelFormat(b.Align);
 
         Font font = new(family, size, style, GraphicsUnit.Pixel);
@@ -282,11 +310,17 @@ public sealed class OverlayWindow : NativeWindow
             while (true)
             {
                 ms = Measure(100000);
-                if (fixedSize != null || ms.Width <= limit || size <= Math.Max(minSize, baseSize * 0.75f)) break;
-                size -= 0.5f;
+                if (fixedSize != null || ms.Width <= limit || size <= (maxWidth != null ? minSize : Math.Max(minSize, baseSize * 0.75f))) break;
+                size = Math.Max(minSize, size - 0.5f);
                 Resize(size);
             }
             while (fixedSize == null && ms.Width > limit && size > Math.Max(11, baseSize * 0.6f) && LongestWord() > limit)
+            {
+                size -= 0.5f;
+                Resize(size);
+                ms = Measure(100000);
+            }
+            while (fixedSize == null && ms.Width > limit && size > Math.Max(11, baseSize * 0.6f) && Measure(limit).Height + 2 * padY > maxH)
             {
                 size -= 0.5f;
                 Resize(size);
@@ -330,7 +364,7 @@ public sealed class OverlayWindow : NativeWindow
     private static float CenterIn(double x, double w, double lo, double hi) =>
         (float)(w >= hi - lo ? (lo + hi - w) / 2 : Math.Clamp(x, lo, hi - w));
 
-    private static void Paint(Graphics g, Label l, int ox, int oy, OverlayStyle st)
+    private static void Paint(Graphics g, Label l, int ox, int oy, OverlayStyle st, bool paintBack = true, bool paintText = true)
     {
         var b = l.B;
         float outline = (float)Math.Clamp(st.Outline, 0, 8);
@@ -352,7 +386,7 @@ public sealed class OverlayWindow : NativeWindow
             alpha = 255;
         }
         bool darkBack = back.GetBrightness() < 0.5f;
-        if (alpha > 2)
+        if (alpha > 2 && paintBack)
         {
             float radius = (float)Math.Clamp(st.CornerRadius, 0, Math.Min(w, h) / 2);
             using var path = RoundedRect(rect, radius);
@@ -365,6 +399,7 @@ public sealed class OverlayWindow : NativeWindow
             }
         }
 
+        if (!paintText) return;
         var fore = b.Failed
             ? (darkBack || alpha < 128 ? Color.FromArgb(255, 0xFF, 0xB4, 0xB4) : Color.FromArgb(255, 0xB0, 0x00, 0x20))
             : native && b.SampledFore is { } sf ? sf

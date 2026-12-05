@@ -12,7 +12,8 @@ public sealed class TranslationOutcome
 
 public sealed class TranslationService
 {
-    private readonly Dictionary<(string Provider, string Src, string Tgt, string Text), string> _cache = new();
+    private readonly TranslationCache _cache = new(3000);
+    private readonly TranslationCache _contextCache = new(1000);
     private readonly object _gate = new();
 
     public static string ModelFor(AppSettings s, ProviderInfo p) =>
@@ -96,13 +97,20 @@ public sealed class TranslationService
 
     public void ClearCache()
     {
-        lock (_gate) _cache.Clear();
+        lock (_gate)
+        {
+            _cache.Clear();
+            _contextCache.Clear();
+        }
     }
 
     private static readonly int? FakeDelay =
         int.TryParse(Environment.GetEnvironmentVariable("TRANSLATO_FAKE_TRANSLATE"), out var ms) ? Math.Max(0, ms) : null;
 
-    public async Task<TranslationOutcome> TranslateAsync(IReadOnlyList<string> texts, string src, string tgt, CancellationToken ct)
+    public static bool SupportsContext(string providerId) => providerId is "deepl" or "openai" or "openrouter" or "ollama" or "custom" or "anthropic" or "gemini";
+
+    public async Task<TranslationOutcome> TranslateAsync(IReadOnlyList<string> texts, string src, string tgt, CancellationToken ct,
+        IReadOnlyList<string>? context = null)
     {
         if (FakeDelay is { } delay)
         {
@@ -117,13 +125,17 @@ public sealed class TranslationService
         var result = new string[texts.Count];
         var failed = new bool[texts.Count];
         string? error = null;
+        bool useContext = context is { Count: > 0 } && SupportsContext(provider.Id);
+        var cache = useContext ? _contextCache : _cache;
+        var model = ModelFor(s, provider);
+        var keys = texts.Select(t => (provider.Id, model, src, tgt, TranslationCache.Normalize(t))).ToArray();
 
         var todo = new List<string>();
         lock (_gate)
         {
             for (int i = 0; i < texts.Count; i++)
             {
-                if (_cache.TryGetValue((provider.Id, src, tgt, texts[i]), out var hit)) result[i] = hit;
+                if (cache.TryGet(keys[i], out var hit)) result[i] = hit;
                 else if (!todo.Contains(texts[i])) todo.Add(texts[i]);
             }
         }
@@ -134,7 +146,10 @@ public sealed class TranslationService
             string usedProvider = provider.Id;
             try
             {
-                done = await Create(provider.Id, s).TranslateAsync(todo, src, tgt, ct);
+                var translator = Create(provider.Id, s);
+                done = useContext && translator is IContextTranslator withContext
+                    ? await withContext.TranslateAsync(todo, src, tgt, context!, ct)
+                    : await translator.TranslateAsync(todo, src, tgt, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
@@ -167,8 +182,8 @@ public sealed class TranslationService
                 if (usedProvider == provider.Id)
                     lock (_gate)
                     {
-                        if (_cache.Count > 3000) _cache.Clear();
-                        foreach (var (t, tr) in map) _cache[(provider.Id, src, tgt, t)] = tr;
+                        for (int i = 0; i < texts.Count; i++)
+                            if (map.TryGetValue(texts[i], out var tr)) cache.Set(keys[i], tr);
                     }
             }
             for (int i = 0; i < texts.Count; i++)
@@ -220,4 +235,37 @@ public sealed class TranslationService
         var detail = chain.Count > 1 ? chain[^1].Message.Trim() : e.Message.Trim();
         return $"{hint} ({detail})";
     }
+}
+
+public sealed class TranslationCache(int capacity)
+{
+    private readonly Dictionary<(string Provider, string Model, string Src, string Tgt, string Text), (string Value, long Used)> _items = new();
+    private long _clock;
+
+    public int Count => _items.Count;
+
+    public static string Normalize(string text) =>
+        string.Join(" ", text.Normalize(System.Text.NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    public bool TryGet((string, string, string, string, string) key, out string value)
+    {
+        if (_items.TryGetValue(key, out var item))
+        {
+            _items[key] = (item.Value, ++_clock);
+            value = item.Value;
+            return true;
+        }
+        value = "";
+        return false;
+    }
+
+    public void Set((string, string, string, string, string) key, string value)
+    {
+        _items[key] = (value, ++_clock);
+        if (_items.Count <= capacity) return;
+        foreach (var old in _items.OrderBy(e => e.Value.Used).Take(_items.Count - capacity * 3 / 4).Select(e => e.Key).ToList())
+            _items.Remove(old);
+    }
+
+    public void Clear() => _items.Clear();
 }

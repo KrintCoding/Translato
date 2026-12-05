@@ -52,9 +52,14 @@ public sealed class ScreenOcr
         }
 
         string code = auto ? RapidEngine.FallbackLanguage(used) : sourceLang;
-        var result = TextLayout.BuildBlocks(lines, used == RapidEngine.Model.Multi && auto
-            ? lines.SelectMany(l => l).Any(w => w.Text.Any(ch => LanguageDetector.Of(ch) is LanguageDetector.Script.Han or LanguageDetector.Script.Kana))
-            : Languages.NoSpaces(code));
+        List<TextBlock> result;
+        if (used == RapidEngine.Model.Multi && auto)
+        {
+            var letters = lines.SelectMany(l => l).SelectMany(w => w.Text).Where(char.IsLetter).ToList();
+            int wide = letters.Count(TextLayout.Wide);
+            result = TextLayout.BuildBlocks(lines, wide * 2 > letters.Count, mixed: wide > 0);
+        }
+        else result = TextLayout.BuildBlocks(lines, Languages.NoSpaces(code));
         WindowsOcr.SampleColors(shot, result);
         DetectedLanguage = auto
             ? LanguageDetector.Detect(string.Join("\n", result.Select(b => b.Text))) ?? code

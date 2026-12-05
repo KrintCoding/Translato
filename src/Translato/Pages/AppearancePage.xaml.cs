@@ -13,8 +13,6 @@ namespace Translato.Pages;
 
 public sealed partial class AppearancePage : Page
 {
-    private const string PreviewOriginal = "Wait… did you hear that? I think someone is following us.";
-
     private sealed record PresetItem(string Key, OverlayStyle? Style)
     {
         public override string ToString() => Loc.T(Key);
@@ -24,6 +22,7 @@ public sealed partial class AppearancePage : Page
     private readonly List<PresetItem> _presets;
     private readonly (Button Button, Border Swatch) _textColor, _backColor, _outlineColor;
     private bool _previewQueued;
+    private OverlayWindow.PreviewScene? _scene;
 
     private static OverlayStyle Cur => SettingsStore.Current.Overlay;
 
@@ -53,8 +52,6 @@ public sealed partial class AppearancePage : Page
         FrameToggle.IsOn = s.LiveFrameAlways;
 
         LoadStyle();
-        using (var original = OverlayWindow.RenderPreview(Cur, 600, 250, PreviewOriginal, null))
-            PreviewOriginalImage.Source = ToImage(original);
     }
 
     private void FillFonts()
@@ -313,10 +310,24 @@ public sealed partial class AppearancePage : Page
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             _previewQueued = false;
-            using var result = OverlayWindow.RenderPreview(Cur, 600, 250, PreviewOriginal,
-                Loc.TFor(SettingsStore.Current.TargetLang, "set.preview.sample") ?? Loc.T("set.preview.sample"));
+            var scene = OverlayWindow.PreviewFor(Loc.Current);
+            if (scene != _scene)
+            {
+                _scene = scene;
+                using var original = OverlayWindow.RenderPreview(Cur, 1200, 600, scene, null);
+                PreviewOriginalImage.Source = ToImage(original);
+            }
+            using var result = OverlayWindow.RenderPreview(Cur, 1200, 600, scene, Loc.T(scene.SampleKey));
             PreviewResultImage.Source = ToImage(result);
         });
+    }
+
+    private void PreviewSelector_Changed(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (PreviewOriginalImage is null || PreviewResultImage is null) return;
+        bool original = sender.SelectedItem == PreviewOriginalItem;
+        PreviewOriginalImage.Opacity = original ? 1 : 0;
+        PreviewResultImage.Opacity = original ? 0 : 1;
     }
 
     private static BitmapImage ToImage(System.Drawing.Bitmap bmp)

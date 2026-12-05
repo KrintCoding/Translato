@@ -28,6 +28,7 @@ public sealed class LiveArea : IDisposable
     private string? _lastRawSig, _shownSig;
     private List<TextBlock> _blocks = [];
     private RectangleF _panelRect;
+    private readonly LineHistory _history = new();
 
     public RECT Area { get; private set; }
     public RECT Monitor { get; private set; }
@@ -178,6 +179,7 @@ public sealed class LiveArea : IDisposable
         _shownSig = null;
         _lastRawSig = null;
         _lastFingerprint = _ocrFingerprint = 0;
+        _history.Clear();
         _overlay.Hide();
         if (_hovered) ShowToolbar(Area);
         UpdateFrame();
@@ -219,7 +221,7 @@ public sealed class LiveArea : IDisposable
             _lastOcrAt = DateTime.UtcNow;
             _ocrFingerprint = fp;
 
-            var blocks = result.Where(b => TextLayout.WorthTranslating(b.Text, src, tgt)).ToList();
+            var blocks = TextLayout.ToTranslate(result, src, tgt);
             if (Languages.IsAuto(src))
                 src = blocks.Count > 0
                     ? LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? _ocr.DetectedLanguage
@@ -240,8 +242,10 @@ public sealed class LiveArea : IDisposable
 
             if (blocks.Count > 0)
             {
-                var outcome = await _translator.TranslateAsync(blocks.Select(b => b.Text).ToList(), src, tgt, ct);
+                var context = _history.ContextFor(sig, src, tgt);
+                var outcome = await _translator.TranslateAsync(blocks.Select(b => b.Text).ToList(), src, tgt, ct, context);
                 if (_disposed || version != _version) return;
+                if (!outcome.Failed.All(f => f)) _history.Add(sig);
                 for (int i = 0; i < blocks.Count; i++)
                 {
                     blocks[i].Translation = outcome.Texts[i];

@@ -23,29 +23,37 @@
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE7B3;" />
                     </controls:SettingsCard.HeaderIcon>
-                    <Grid Margin="0,4,0,0" ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="6">
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="{l:Tr K=set.preview.original}" />
-                            <Border CornerRadius="8">
-                                <Image x:Name="PreviewOriginalImage" Stretch="Uniform" />
-                            </Border>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="6">
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="{l:Tr K=set.preview.result}" />
-                            <Border CornerRadius="8">
-                                <Image x:Name="PreviewResultImage" Stretch="Uniform" />
-                            </Border>
-                        </StackPanel>
+                    <Grid Margin="0,4,0,0" RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <SelectorBar
+                            x:Name="PreviewSelector"
+                            Margin="0,-48,0,0"
+                            HorizontalAlignment="Right"
+                            SelectionChanged="PreviewSelector_Changed">
+                            <SelectorBarItem x:Name="PreviewOriginalItem" Text="{l:Tr K=set.preview.original}" />
+                            <SelectorBarItem x:Name="PreviewResultItem" IsSelected="True" Text="{l:Tr K=set.preview.result}" />
+                        </SelectorBar>
+                        <Border
+                            Grid.Row="1"
+                            MaxHeight="420"
+                            HorizontalAlignment="Center"
+                            CornerRadius="8">
+                            <Grid>
+                                <Image x:Name="PreviewOriginalImage" Opacity="0" Stretch="Uniform">
+                                    <Image.OpacityTransition>
+                                        <ScalarTransition Duration="0:0:0.15" />
+                                    </Image.OpacityTransition>
+                                </Image>
+                                <Image x:Name="PreviewResultImage" Stretch="Uniform">
+                                    <Image.OpacityTransition>
+                                        <ScalarTransition Duration="0:0:0.15" />
+                                    </Image.OpacityTransition>
+                                </Image>
+                            </Grid>
+                        </Border>
                     </Grid>
                 </controls:SettingsCard>
 

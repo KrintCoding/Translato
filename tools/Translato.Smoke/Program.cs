@@ -19,15 +19,40 @@ if (Array.IndexOf(args, "--preview") is var pv and >= 0)
     styles.Add(("custom-sharp", new OverlayStyle { CornerRadius = 0, BackOpacity = 1 }));
     foreach (var (key, st) in styles)
     {
-        using var bmp = OverlayWindow.RenderPreview(st, pw, ph, "Wait… did you hear that? I think someone is following us.",
-            "Подожди… ты это слышал? Кажется, за нами кто-то идёт.");
-        bmp.Save(Path.Combine(dir, key.Replace("style.preset.", "") + ".png"));
+        foreach (var scene in new[] { OverlayWindow.RdrScene, OverlayWindow.LisScene })
+        {
+            using var bmp = OverlayWindow.RenderPreview(st, pw, ph, scene, Loc.TFor("ru", scene.SampleKey));
+            bmp.Save(Path.Combine(dir, key.Replace("style.preset.", "") + "-" + Path.GetFileNameWithoutExtension(scene.Asset) + ".png"));
+        }
     }
-    using (var orig = OverlayWindow.RenderPreview(new OverlayStyle(), pw, ph, "Wait… did you hear that? I think someone is following us.", null))
-        orig.Save(Path.Combine(dir, "original.png"));
+    foreach (var scene in new[] { OverlayWindow.RdrScene, OverlayWindow.LisScene })
+        using (var orig = OverlayWindow.RenderPreview(new OverlayStyle(), pw, ph, scene, null))
+            orig.Save(Path.Combine(dir, "original-" + Path.GetFileNameWithoutExtension(scene.Asset) + ".png"));
+    foreach (var lang in Loc.Available.Select(l => l.Code))
+        foreach (var scene in new[] { OverlayWindow.RdrScene, OverlayWindow.LisScene })
+        {
+            using var bmp = OverlayWindow.RenderPreview(new OverlayStyle(), pw, ph, scene, Loc.TFor(lang, scene.SampleKey));
+            bmp.Save(Path.Combine(dir, "lang-" + lang + "-" + Path.GetFileNameWithoutExtension(scene.Asset) + ".png"));
+        }
     Console.WriteLine($"Сохранено в {Path.GetFullPath(dir)}");
     return;
 }
+
+if (args.Contains("--ink"))
+{
+    foreach (var fam in new[] { "Segoe UI", "Arial", "Georgia", "Yu Gothic UI", "Microsoft YaHei UI", "Malgun Gothic" })
+        foreach (var s in new[] { "Kaze dungeon", "[12:01] Kaze", "Melee", "Name", "MISSION", "Notes", "accuracy", "ねえ、さっき", "装备详情", "길드 하늘", "Инвентарь" })
+        {
+            using var path = new System.Drawing.Drawing2D.GraphicsPath();
+            using var ff = new FontFamily(fam);
+            path.AddString(s, ff, 0, 100, new PointF(0, 0), StringFormat.GenericTypographic);
+            var r = path.GetBounds();
+            Console.WriteLine($"{fam}\t{s}\tink={r.Height:0}\test={TextLayout.EstimateFontHeight(s, r.Height):0}");
+        }
+    return;
+}
+
+if (Array.IndexOf(args, "--report") is var rp and >= 0) Environment.Exit(Metrics.Report(args.Length > rp + 1 ? args[rp + 1] : "."));
 
 var translator = new TranslationService();
 var ocr = new ScreenOcr();
@@ -35,38 +60,72 @@ if (args.Contains("--windows-ocr")) SettingsStore.Current.OcrEngine = "windows";
 args = args.Where(a => a != "--windows-ocr").ToArray();
 var enhance = !args.Contains("--plain");
 var fake = args.Contains("--fake");
-args = args.Where(a => a != "--fake").ToArray();
-args = args.Where(a => a != "--plain").ToArray();
+var deepl = args.Contains("--deepl");
+args = args.Where(a => a != "--fake" && a != "--plain" && a != "--deepl").ToArray();
 var autoLang = args.Contains("--auto");
 args = args.Where(a => a != "--auto").ToArray();
-var style = new OverlayStyle();
-var pi = Array.IndexOf(args, "--preset");
-if (pi >= 0 && pi + 1 < args.Length)
+string? Option(string name)
 {
-    style = OverlayStyle.Presets.First(p => p.Key.EndsWith(args[pi + 1])).Style;
-    args = args.Where((_, i) => i != pi && i != pi + 1).ToArray();
+    var i = Array.IndexOf(args, name);
+    if (i < 0 || i + 1 >= args.Length) return null;
+    var v = args[i + 1];
+    args = args.Where((_, k) => k != i && k != i + 1).ToArray();
+    return v;
 }
+var style = new OverlayStyle();
+if (Option("--preset") is { } preset) style = OverlayStyle.Presets.First(p => p.Key.EndsWith(preset)).Style;
+var targets = (Option("--to") ?? "ru").Split(',', StringSplitOptions.RemoveEmptyEntries);
+var budget = int.TryParse(Option("--budget"), out var bud) ? bud : 30000;
+var cachePath = Option("--cache");
+Real? real = null;
 
 if (args.Length > 0 && args[0] == "--suite")
 {
     var dir = args.Length > 1 ? args[1] : "smoke";
     Directory.CreateDirectory(dir);
-    var only = args.Length > 2 ? args[2] : null;
-    foreach (var (name, draw) in Scenes.All)
+    if (deepl) real = new Real(cachePath ?? Path.Combine(dir, "deepl-cache.json"), budget);
+    var only = args.Length > 2 ? args[2].Split(',') : null;
+    var tsv = new List<string> { Metrics.Header };
+    foreach (var t in targets)
     {
-        if (only != null && !name.Contains(only)) continue;
-        using var scene = draw();
-        Console.WriteLine($"=== {name}");
-        using var result = await Process(scene, autoLang ? Languages.AutoCode : "en", "ru");
-        using var pair = new Bitmap(scene.Width * 2 + 20, scene.Height);
-        using (var g = Graphics.FromImage(pair))
-        {
-            g.Clear(Color.FromArgb(60, 60, 60));
-            g.DrawImage(scene, 0, 0);
-            g.DrawImage(result, scene.Width + 20, 0);
-        }
-        pair.Save(Path.Combine(dir, name + ".png"));
+        var sub = targets.Length > 1 ? Path.Combine(dir, t) : dir;
+        Directory.CreateDirectory(sub);
+        var mf = Path.Combine(sub, "metrics.jsonl");
+        if (File.Exists(mf)) File.Delete(mf);
     }
+    foreach (var scene in Scenes.All)
+    {
+        if (only != null && !only.Any(o => scene.Name.Contains(o))) continue;
+        using var image = scene.Draw();
+        var truth = Scenes.Truth.ToList();
+        var source = autoLang ? Languages.AutoCode : scene.Source;
+        var sw = Stopwatch.StartNew();
+        var all = await ocr.RecognizeAsync(image, source, new OcrOptions(true, enhance));
+        Console.WriteLine($"=== {scene.Name} OCR {all.Count} блоков за {sw.Elapsed.TotalSeconds:0.0} с ({ocr.LastInfo})");
+        foreach (var target in targets)
+        {
+            if (Languages.Primary(target) == Languages.Primary(scene.Source)) continue;
+            var sub = targets.Length > 1 ? Path.Combine(dir, target) : dir;
+            var copies = all.Select(Clone).ToList();
+            var (result, metric) = await Process(image, copies, source, target, scene.Name, truth);
+            using (result)
+            {
+                using var pair = new Bitmap(image.Width * 2 + 20, image.Height);
+                using (var g = Graphics.FromImage(pair))
+                {
+                    g.Clear(Color.FromArgb(60, 60, 60));
+                    g.DrawImage(image, 0, 0);
+                    g.DrawImage(result, image.Width + 20, 0);
+                }
+                pair.Save(Path.Combine(sub, scene.Name + ".png"));
+            }
+            Metrics.Append(Path.Combine(sub, "metrics.jsonl"), metric);
+            tsv.Add(Metrics.Row(metric));
+        }
+    }
+    File.WriteAllLines(Path.Combine(dir, "summary.tsv"), tsv);
+    foreach (var line in tsv) Console.WriteLine(line);
+    if (real != null) Console.WriteLine($"DeepL: потрачено {real.Spent} символов");
     Console.WriteLine($"Сохранено в {Path.GetFullPath(dir)}");
     return;
 }
@@ -75,64 +134,56 @@ var input = args.Length > 0 && args[0].Length > 0 ? args[0] : null;
 var output = args.Length > 1 ? args[1] : "smoke-result.png";
 var src = args.Length > 2 ? args[2] : "en";
 var tgt = args.Length > 3 ? args[3] : "ru";
+if (deepl) real = new Real(cachePath ?? "deepl-cache.json", budget);
 var repeat = int.TryParse(Environment.GetEnvironmentVariable("TRANSLATO_REPEAT"), out var rep) ? Math.Max(1, rep) : 1;
 using (var image = input != null ? new Bitmap(input) : Scenes.All[0].Draw())
     for (int r = 0; r < repeat; r++)
-        using (var result = await Process(image, src, tgt))
-            result.Save(output);
+    {
+        var truth = input == null ? Scenes.Truth.ToList() : [];
+        var all = await ocr.RecognizeAsync(image, src, new OcrOptions(true, enhance));
+        var (result, _) = await Process(image, all, src, tgt, "single", truth);
+        using (result) result.Save(output);
+    }
 Console.WriteLine($"Сохранено: {Path.GetFullPath(output)}");
 
-async Task<Bitmap> Process(Bitmap image, string source, string target)
+static TextBlock Clone(TextBlock b) => new()
+{
+    Text = b.Text, X0 = b.X0, Y0 = b.Y0, X1 = b.X1, Y1 = b.Y1, LineHeight = b.LineHeight, Lines = b.Lines,
+    FontHeight = b.FontHeight, Align = b.Align, RoomRight = b.RoomRight, RoomLeft = b.RoomLeft, RoomDown = b.RoomDown,
+    SampledBack = b.SampledBack, SampledFore = b.SampledFore,
+};
+
+async Task<(Bitmap, SceneMetric)> Process(Bitmap image, List<TextBlock> all, string source, string target, string name, List<TruthText> truth)
 {
     var sw = Stopwatch.StartNew();
-    var all = await ocr.RecognizeAsync(image, source, new OcrOptions(true, enhance));
-    var blocks = all.Where(b => TextLayout.WorthTranslating(b.Text, source, target)).ToList();
+    var blocks = TextLayout.ToTranslate(all, source, target);
     if (Languages.IsAuto(source))
-    {
         source = LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? ocr.DetectedLanguage;
-    }
-    Console.WriteLine($"OCR: {blocks.Count} блоков за {sw.Elapsed.TotalSeconds:0.0} с ({ocr.LastInfo})");
-
-    var tOcr = sw.Elapsed.TotalSeconds;
+    var texts = blocks.Select(b => b.Text).ToList();
     var outcome = fake
-        ? new TranslationOutcome { Texts = blocks.Select(b => FakeRu(b.Text)).ToArray(), Failed = new bool[blocks.Count], ProviderName = "fake" }
-        : await translator.TranslateAsync(blocks.Select(b => b.Text).ToList(), source, target, CancellationToken.None);
+        ? new TranslationOutcome { Texts = texts.Select(t => Fake.Translate(t, source, target)).ToArray(), Failed = new bool[blocks.Count], ProviderName = "fake" }
+        : real != null ? await real.TranslateAsync(texts, source, target)
+        : await translator.TranslateAsync(texts, source, target, CancellationToken.None);
     TextLayout.Arrange(blocks, all, image.Width, image.Height);
     for (int i = 0; i < blocks.Count; i++)
     {
         blocks[i].Translation = outcome.Texts[i];
         blocks[i].Failed = outcome.Failed[i];
-        Console.WriteLine($"  [{blocks[i].X0:0},{blocks[i].Y0:0} {blocks[i].Width:0}x{blocks[i].Height:0} {blocks[i].Align} fh={blocks[i].FontHeight:0}] {blocks[i].Text}  →  {outcome.Texts[i]}");
     }
     if (outcome.Error != null) Console.WriteLine("  ! " + outcome.Error);
-    var tTr = sw.Elapsed.TotalSeconds;
 
     var copy = new Bitmap(image);
+    SceneMetric metric;
     using (var g = Graphics.FromImage(copy))
+    {
+        var labels = Metrics.Layout(g, blocks, style);
+        metric = Metrics.Compute(g, name, source, target, all, blocks, truth, image.Width, image.Height, style, labels);
         OverlayWindow.RenderLabels(g, blocks, 0, 0, style);
-    Console.WriteLine($"Время: OCR {tOcr:0.00} с, перевод {tTr - tOcr:0.00} с, отрисовка {sw.Elapsed.TotalSeconds - tTr:0.00} с");
-    return copy;
-}
-
-static string FakeRu(string text)
-{
-    var map = new Dictionary<char, string>
-    {
-        ['a'] = "а", ['b'] = "б", ['c'] = "ц", ['d'] = "д", ['e'] = "е", ['f'] = "ф", ['g'] = "г", ['h'] = "х", ['i'] = "и",
-        ['j'] = "ж", ['k'] = "к", ['l'] = "л", ['m'] = "м", ['n'] = "н", ['o'] = "о", ['p'] = "п", ['q'] = "к", ['r'] = "р",
-        ['s'] = "с", ['t'] = "т", ['u'] = "у", ['v'] = "в", ['w'] = "в", ['x'] = "кс", ['y'] = "ы", ['z'] = "з",
-    };
-    var sb = new System.Text.StringBuilder();
-    foreach (var word in text.Split(' '))
-    {
-        if (sb.Length > 0) sb.Append(' ');
-        foreach (var ch in word)
-        {
-            var lower = char.ToLowerInvariant(ch);
-            var r = map.TryGetValue(lower, out var m) ? m : ch.ToString();
-            sb.Append(char.IsUpper(ch) ? r.ToUpperInvariant() : r);
-        }
-        if (word.Length > 5) sb.Append("ой");
     }
-    return sb.ToString();
+    foreach (var m in metric.Items)
+        Console.WriteLine($"  [{target}] {m.Orig[0]},{m.Orig[1]} {m.Orig[2]}x{m.Orig[3]} L{m.Lines} truth={m.TruthPx} base={m.Base} size={m.Size} r={m.Ratio}" +
+            $"{(m.Truncated ? " TRUNC" : "")}{(m.WordBroken ? " BROKEN" : "")}{(m.Outside ? " OUT" : "")}{(m.Peek > 0.2 ? $" PEEK{m.Peek}" : "")}{(m.Hides != null ? " HIDES[" + m.Hides + "]" : "")} {m.Text} → {m.Translation}");
+    foreach (var o in metric.Overlap) Console.WriteLine($"  [{target}] OVERLAP {o}");
+    Console.WriteLine($"  [{target}] {sw.Elapsed.TotalSeconds:0.00} с");
+    return (copy, metric);
 }

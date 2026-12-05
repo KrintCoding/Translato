@@ -19,10 +19,6 @@ The license texts for the Windows App SDK, Windows ML, WebView2 SDK, .NET, Windo
 
 The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php), which is free software under its own license.
 
-## Media
-
-`src/Translato/Assets/PreviewScene.jpg` is a frame from *Tears of Steel*, © Blender Foundation | [mango.blender.org](https://mango.blender.org), licensed under [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/). It was cropped and resized for the style preview.
-
 ## Online services
 
 Translato can send recognized text to translation services that the user selects. These services are not part of Translato and have their own terms. The default service, MyMemory, is provided by Translated: https://mymemory.translated.net/terms-and-conditions

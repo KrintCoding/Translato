@@ -21,8 +21,7 @@ Text is recognized on your PC. Translation is free out of the box.
 ![x64](https://img.shields.io/badge/arch-x64-0078D4?style=flat-square)
 ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f?style=flat-square)
 ![.NET 10 · WinUI 3](https://img.shields.io/badge/.NET%2010-WinUI%203-512BD4?style=flat-square)
-![Interface: 15 languages](https://img.shields.io/badge/interface-15%20languages-555?style=flat-square)
-![No telemetry](https://img.shields.io/badge/telemetry-none-555?style=flat-square)
+![Interface: 15 languages](https://img.shields.io/badge/interface-15%20languages-F28C28?style=flat-square)
 
 <img src="https://flagcdn.com/20x15/gb.png" width="20" height="15" alt=""> [English](README.md) · <img src="https://flagcdn.com/20x15/ru.png" width="20" height="15" alt=""> [Русский](README.ru.md) · <img src="https://flagcdn.com/20x15/ua.png" width="20" height="15" alt=""> [Українська](README.uk.md)
 
@@ -30,7 +29,7 @@ Text is recognized on your PC. Translation is free out of the box.
 
 <br>
 
-<img src="docs/images/hero.png" alt="An English subtitle on the left, and the same frame with a Russian translation drawn over it on the right" width="100%" />
+<img src="docs/images/hero-en.png" alt="An English translation drawn over a Japanese subtitle in Life is Strange: the original frame on the left, the translated one on the right" width="100%" />
 
 </div>
 
@@ -93,7 +92,7 @@ Mica, light and dark themes, a tray icon and start with Windows. The interface i
 <td align="center"><sub><b>Translation appearance.</b> Every change shows up in the preview</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/pinned-area.png" alt="A pinned area with its frame and toolbar" /></td>
+<td><img src="docs/images/pinned-area-en.png" alt="A pinned area with its frame and toolbar" /></td>
 <td><img src="docs/images/en-translation.png" alt="Translation services page" /></td>
 </tr>
 <tr>
@@ -307,6 +306,5 @@ Translato is free software under the [GNU General Public License v3.0](LICENSE) 
 
 - Text recognition uses [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) models (Apache-2.0) in the ONNX format from [RapidOCR](https://github.com/RapidAI/RapidOCR), run by [RapidOcrNet](https://github.com/BobLd/RapidOcrNet) and [ONNX Runtime](https://github.com/microsoft/onnxruntime).
 - Free translation is provided by [MyMemory](https://mymemory.translated.net) by Translated.
-- The style preview uses a frame from *Tears of Steel*, © Blender Foundation | [mango.blender.org](https://mango.blender.org), licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped and resized.
 
 All third-party components and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -95,6 +95,20 @@ public static class LanguageDetector
         ["kk"] = ["және", "мен", "бұл", "бар", "жоқ", "үшін", "сен", "ол", "біз", "сіз", "да", "де", "ғана", "қалай", "емес", "болды", "кейін", "керек"],
     };
 
+    private static readonly char[] RussianOnly = ['ы', 'э', 'ё'];
+
+    public static bool HasMarkersOf(string text, string code)
+    {
+        var lower = text.ToLowerInvariant();
+        return Languages.Primary(code) switch
+        {
+            "ru" => lower.IndexOfAny(RussianOnly) >= 0,
+            "uk" => lower.IndexOfAny(['і', 'ї', 'є', 'ґ']) >= 0,
+            "be" => lower.Contains('ў'),
+            _ => false,
+        };
+    }
+
     private static string Cyrillic(string text)
     {
         var lower = text.ToLowerInvariant();
@@ -102,6 +116,9 @@ public static class LanguageDetector
         if (lower.IndexOfAny(['ђ', 'ћ', 'џ', 'љ', 'њ', 'ј']) >= 0) return "sr";
         if (lower.Contains('ў')) return "be";
         if (lower.IndexOfAny(['ї', 'є', 'ґ']) >= 0) return "uk";
+        bool ruMarks = lower.IndexOfAny(RussianOnly) >= 0;
+        if (lower.Contains('і')) return ruMarks ? "be" : "uk";
+        if (ruMarks) return "ru";
         var best = BestByWords(lower, CyrillicWords);
         if (best != null) return best;
         if (lower.Contains('і')) return "uk";
