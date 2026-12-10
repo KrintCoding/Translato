@@ -1,7 +1,9 @@
 ﻿using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Translato.Core;
 using Translato.Native;
+using Windows.Graphics;
 using Windows.UI.ViewManagement;
 
 namespace Translato;
@@ -12,7 +14,7 @@ public partial class App : Application
 
     public static bool ClaimSingleInstance()
     {
-        _singleInstance = new Mutex(true, @"Local\Translato.SingleInstance", out bool first);
+        _singleInstance = new Mutex(true, $@"Local\{Edition.Id}.SingleInstance", out bool first);
         if (first) return true;
         var existing = Win32.FindWindowW(TrayIcon.ClassName, null);
         if (existing != IntPtr.Zero)
@@ -52,12 +54,17 @@ public partial class App : Application
     {
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
 
+        bool firstRun = !File.Exists(SettingsStore.FilePath);
         SettingsStore.Load();
+#if TESTBUILD
+        SettingsStore.Current.PinnedAreas.Clear();
+#endif
         if (SettingsStore.Current.AutoUpdate && Updates.TryInstallDownloaded())
         {
             Exit();
             return;
         }
+        Updates.DetectUpdated(firstRun);
         StartupRegistration.RefreshPath();
         Win32.SetShowInCapture(SettingsStore.Current.ShowTranslationInCapture);
         Loc.Apply(SettingsStore.Current.UiLanguage);
@@ -99,10 +106,9 @@ public partial class App : Application
             _trayMenu.ShowAtCursor();
         };
 
-        _ = CheckUpdatesQuietlyAsync();
-
         bool startInTray = Environment.GetCommandLineArgs().Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
         if (!startInTray) ShowMainWindow();
+        _ = CheckUpdatesQuietlyAsync();
     }
 
     private bool _creatingMainWindow;
@@ -116,6 +122,8 @@ public partial class App : Application
             try
             {
                 MainWindow = new MainWindow();
+                if (_lastPosition is { } pos && _lastSize is { } size)
+                    MainWindow.AppWindow.MoveAndResize(new RectInt32(pos.X, pos.Y, size.Width, size.Height));
             }
             finally
             {
@@ -129,12 +137,17 @@ public partial class App : Application
 
     private async Task CheckUpdatesQuietlyAsync()
     {
-        await Task.Delay(TimeSpan.FromSeconds(20));
+        await Task.Delay(TimeSpan.FromSeconds(MainWindow == null ? 20 : 2));
         while (true)
         {
             try
             {
-                if (await Updates.CheckAsync() is { } info && SettingsStore.Current.AutoUpdate && Updates.DownloadedVersion != info.Version)
+                var info = await Updates.CheckAsync();
+                MainWindow?.OfferUpdate();
+#if TESTBUILD
+                info = null;
+#endif
+                if (info != null && SettingsStore.Current.AutoUpdate && Updates.DownloadedVersion != info.Version)
                 {
                     if (Updates.IsPerMachine)
                     {
@@ -153,6 +166,25 @@ public partial class App : Application
             }
             await Task.Delay(TimeSpan.FromHours(12));
         }
+    }
+
+    private PointInt32? _lastPosition;
+    private SizeInt32? _lastSize;
+
+    public void OnMainWindowClosed(MainWindow window)
+    {
+        if (MainWindow != window) return;
+        if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
+        {
+            _lastPosition = window.AppWindow.Position;
+            _lastSize = window.AppWindow.Size;
+        }
+        MainWindow = null;
+        var timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(2);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => { if (MainWindow == null) Memory.Trim(); };
+        timer.Start();
     }
 
     public void OnHiddenToTray()

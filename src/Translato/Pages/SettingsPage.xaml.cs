@@ -2,6 +2,7 @@
 using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using Translato.Core;
 using Translato.Native;
 
@@ -15,12 +16,6 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         var s = SettingsStore.Current;
-        AutoUpdateToggle.Loaded += (_, _) =>
-        {
-            AutoUpdateToggle.OnContent = Loc.T("common.on");
-            AutoUpdateToggle.OffContent = Loc.T("common.off");
-        };
-
         var languages = new List<UiLanguage> { new("system", Loc.T("set.language.system")) };
         languages.AddRange(Loc.Available);
         LanguageBox.ItemsSource = languages;
@@ -28,15 +23,21 @@ public sealed partial class SettingsPage : Page
 
         ThemeBox.SelectedItem = ThemeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.Theme) ?? ThemeBox.Items[0];
 
-        StartupToggle.IsOn = StartupRegistration.IsEnabled();
         AutoUpdateToggle.IsOn = s.AutoUpdate && Updates.Supported;
         AutoUpdateToggle.IsEnabled = Updates.Supported;
         TrayToggle.IsOn = s.CloseToTray;
         ShowCaptureToggle.IsOn = s.ShowTranslationInCapture;
         var v = Assembly.GetExecutingAssembly().GetName().Version;
         AboutExpander.Description = Loc.F("set.version", v?.ToString(3));
-        ShowUpdateState();
         _loading = false;
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        _loading = true;
+        StartupToggle.IsOn = StartupRegistration.IsEnabled();
+        _loading = false;
+        if (!UpdateRing.IsActive) ShowUpdateState();
     }
 
     private void ShowUpdateState()
@@ -54,8 +55,11 @@ public sealed partial class SettingsPage : Page
         if (Updates.Pending is { } info)
         {
             UpdateCard.Description = Loc.F("upd.found", info.Version);
-            UpdateButton.Content = Loc.T("upd.install");
+            UpdateButton.Content = Loc.T("upd.whatsnew");
+            return;
         }
+        UpdateCard.ClearValue(CommunityToolkit.WinUI.Controls.SettingsCard.DescriptionProperty);
+        UpdateButton.Content = Loc.T("upd.check");
     }
 
     private async void Update_Click(object sender, RoutedEventArgs e)
@@ -66,21 +70,21 @@ public sealed partial class SettingsPage : Page
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             return;
         }
+        if (Updates.Pending is { } pending)
+        {
+            await (App.MainWindow?.ShowUpdateAsync(pending) ?? Task.CompletedTask);
+            return;
+        }
+        UpdateInfo? found = null;
         UpdateButton.IsEnabled = false;
         UpdateRing.Visibility = Visibility.Visible;
         UpdateRing.IsActive = true;
         try
         {
-            if (Updates.Pending is { } info)
-            {
-                await Updates.DownloadAndRestartAsync(info, p => DispatcherQueue.TryEnqueue(() =>
-                    UpdateCard.Description = Loc.F("upd.downloading", p)));
-                return;
-            }
             UpdateCard.Description = Loc.T("upd.checking");
-            var found = await Updates.CheckAsync();
+            found = await Updates.CheckAsync();
             UpdateCard.Description = found == null ? Loc.T("upd.latest") : Loc.F("upd.found", found.Version);
-            if (found != null) UpdateButton.Content = Loc.T("upd.install");
+            if (found != null) UpdateButton.Content = Loc.T("upd.whatsnew");
         }
         catch (Exception ex)
         {
@@ -93,6 +97,7 @@ public sealed partial class SettingsPage : Page
             UpdateRing.Visibility = Visibility.Collapsed;
             UpdateButton.IsEnabled = true;
         }
+        if (found != null && App.MainWindow is { } window) await window.ShowUpdateAsync(found);
     }
 
     private void AutoUpdate_Toggled(object sender, RoutedEventArgs e)

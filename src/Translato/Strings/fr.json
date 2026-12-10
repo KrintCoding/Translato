@@ -208,7 +208,14 @@
   "upd.checking": "Recherche de mises à jour…",
   "upd.latest": "Vous êtes à jour",
   "upd.found": "La version {0} est disponible",
-  "upd.install": "Installer et redémarrer",
+  "upd.new.title": "Mise à jour disponible",
+  "upd.new.versions": "Version {0}, vous avez la {1}",
+  "upd.whatsnew": "Nouveautés",
+  "upd.now": "Mettre à jour",
+  "upd.later": "Plus tard",
+  "upd.done": "Translato a été mis à jour vers la version {0}",
+  "upd.ok": "Compris",
+  "upd.failed": "Impossible d’installer la mise à jour : {0}",
   "upd.downloading": "Téléchargement… {0} %",
   "upd.unavailable": "Les mises à jour automatiques ne sont disponibles que dans la version installée",
   "upd.error": "Impossible de rechercher les mises à jour : {0}",
@@ -304,5 +311,6 @@
   "live.move": "Déplacer",
   "hk.reset": "Réinitialiser",
   "hk.cancel.listening": "Appuyez sur une touche ou un bouton de la souris. Appuyez sur Échap pour annuler.",
-  "sel.hint.key": "Sélectionnez une zone · {0} pour annuler"
+  "sel.hint.title": "Tracez un cadre autour du texte",
+  "sel.hint.cancel": "{0} pour annuler"
 }

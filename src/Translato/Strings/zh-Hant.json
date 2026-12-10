@@ -208,7 +208,14 @@
   "upd.checking": "正在檢查更新…",
   "upd.latest": "您已是最新狀態",
   "upd.found": "版本 {0} 可用",
-  "upd.install": "安裝並重新啟動",
+  "upd.new.title": "有可用的更新",
+  "upd.new.versions": "版本 {0}，目前版本 {1}",
+  "upd.whatsnew": "新增內容",
+  "upd.now": "更新",
+  "upd.later": "稍後",
+  "upd.done": "Translato 已更新到版本 {0}",
+  "upd.ok": "知道了",
+  "upd.failed": "無法安裝更新：{0}",
   "upd.downloading": "正在下載… {0}%",
   "upd.unavailable": "只有安裝版支援自動更新",
   "upd.error": "無法檢查更新：{0}",
@@ -304,5 +311,6 @@
   "live.move": "移動",
   "hk.reset": "重設",
   "hk.cancel.listening": "請按下按鍵或滑鼠按鈕。按 Esc 取消。",
-  "sel.hint.key": "選取區域 · 按 {0} 取消"
+  "sel.hint.title": "拖曳滑鼠框選文字",
+  "sel.hint.cancel": "按 {0} 取消"
 }

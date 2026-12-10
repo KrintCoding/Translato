@@ -6,7 +6,7 @@ namespace Translato.Core;
 
 public static partial class Secrets
 {
-    private const string Prefix = "Translato/";
+    private const string Prefix = Edition.Name + "/";
     private const int CRED_TYPE_GENERIC = 1;
     private const int CRED_PERSIST_LOCAL_MACHINE = 2;
 

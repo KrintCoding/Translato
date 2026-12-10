@@ -208,7 +208,14 @@
   "upd.checking": "Checking for updates…",
   "upd.latest": "You're up to date",
   "upd.found": "Version {0} is available",
-  "upd.install": "Install and restart",
+  "upd.new.title": "Update available",
+  "upd.new.versions": "Version {0}, you have {1}",
+  "upd.whatsnew": "What's new",
+  "upd.now": "Update",
+  "upd.later": "Later",
+  "upd.done": "Translato was updated to version {0}",
+  "upd.ok": "Got it",
+  "upd.failed": "Couldn't install the update: {0}",
   "upd.downloading": "Downloading… {0}%",
   "upd.unavailable": "Automatic updates are available only in the installed version",
   "upd.error": "Couldn't check for updates: {0}",
@@ -304,5 +311,6 @@
   "live.move": "Move",
   "hk.reset": "Reset",
   "hk.cancel.listening": "Press a key or a mouse button. Press Esc to cancel.",
-  "sel.hint.key": "Select an area · {0} to cancel"
+  "sel.hint.title": "Drag around the text",
+  "sel.hint.cancel": "{0} to cancel"
 }

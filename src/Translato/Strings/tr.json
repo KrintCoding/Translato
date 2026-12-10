@@ -208,7 +208,14 @@
   "upd.checking": "Güncellemeler denetleniyor…",
   "upd.latest": "Güncelsiniz",
   "upd.found": "{0} sürümü kullanılabilir",
-  "upd.install": "Yükle ve yeniden başlat",
+  "upd.new.title": "Güncelleme var",
+  "upd.new.versions": "Sürüm {0}, sizdeki sürüm {1}",
+  "upd.whatsnew": "Yenilikler",
+  "upd.now": "Güncelle",
+  "upd.later": "Daha sonra",
+  "upd.done": "Translato {0} sürümüne güncellendi",
+  "upd.ok": "Tamam",
+  "upd.failed": "Güncelleme yüklenemedi: {0}",
   "upd.downloading": "İndiriliyor… %{0}",
   "upd.unavailable": "Otomatik güncellemeler yalnızca yüklü sürümde kullanılabilir",
   "upd.error": "Güncellemeler denetlenemedi: {0}",
@@ -304,5 +311,6 @@
   "live.move": "Taşı",
   "hk.reset": "Sıfırla",
   "hk.cancel.listening": "Bir tuşa veya fare düğmesine basın. İptal etmek için Esc tuşuna basın.",
-  "sel.hint.key": "Bir alan seçin · İptal için {0}"
+  "sel.hint.title": "Metnin etrafına çerçeve çizin",
+  "sel.hint.cancel": "İptal için {0}"
 }

@@ -208,7 +208,14 @@
   "upd.checking": "更新プログラムを確認しています…",
   "upd.latest": "最新の状態です",
   "upd.found": "バージョン {0} を利用できます",
-  "upd.install": "インストールして再起動",
+  "upd.new.title": "アップデートがあります",
+  "upd.new.versions": "バージョン {0}（現在は {1}）",
+  "upd.whatsnew": "新機能",
+  "upd.now": "アップデート",
+  "upd.later": "後で",
+  "upd.done": "Translato をバージョン {0} に更新しました",
+  "upd.ok": "OK",
+  "upd.failed": "アップデートをインストールできませんでした: {0}",
   "upd.downloading": "ダウンロード中… {0}%",
   "upd.unavailable": "自動更新は、インストールしたバージョンでのみ利用できます",
   "upd.error": "更新プログラムを確認できませんでした: {0}",
@@ -304,5 +311,6 @@
   "live.move": "移動",
   "hk.reset": "リセット",
   "hk.cancel.listening": "キーまたはマウス ボタンを押してください。Esc でキャンセルします。",
-  "sel.hint.key": "範囲を選択 · {0} でキャンセル"
+  "sel.hint.title": "テキストを枠で囲んでください",
+  "sel.hint.cancel": "{0} でキャンセル"
 }

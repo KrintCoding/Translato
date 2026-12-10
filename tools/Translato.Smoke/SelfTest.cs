@@ -30,6 +30,25 @@ internal static class SelfTest
 
     public static int Run()
     {
+        const string notes = @"### What's new
+- **Bold** and `code` [link](https://x.y)
+- Two
+
+<details>
+<summary>Русский</summary>
+
+- Раз
+- Два
+- Три
+
+</details>
+
+### Download
+- **Setup.exe**: installer";
+        Check("Описание версии: русский", ReleaseNotes.For(notes, "ru").SequenceEqual(["Раз", "Два", "Три"]));
+        Check("Описание версии: английский для остальных", ReleaseNotes.For(notes, "pt-BR").SequenceEqual(["Bold and code link", "Two"]));
+        Check("Описание версии: нет украинского — английский", ReleaseNotes.For(notes, "uk").Count == 2);
+        Check("Описание версии: пустое", ReleaseNotes.For(null, "ru").Count == 0 && ReleaseNotes.For("text", "en").Count == 0);
         var cjk = string.Concat(Enumerable.Repeat("这是一个很长的句子没有任何空格用来测试分段功能是否正常工作", 12));
         var jp = string.Concat(Enumerable.Repeat("これはテストです。", 40));
         var en = string.Join(" ", Enumerable.Repeat("This sentence is here to make the paragraph long enough.", 20));

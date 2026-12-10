@@ -1,5 +1,6 @@
 ﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using Translato.Core;
 using Translato.Translation;
 
@@ -20,11 +21,24 @@ public sealed partial class TranslationPage : Page
         WireField(UrlCard, UrlBox);
         WireField(ModelCard, ModelBox);
         EmailCard.Description = _emailState;
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
         _loading = true;
         ProviderBox.SelectedItem = ProviderCatalog.Get(SettingsStore.Current.Provider);
         FallbackToggle.IsOn = SettingsStore.Current.FallbackToFree;
         _loading = false;
         ShowProvider(ProviderCatalog.Get(SettingsStore.Current.Provider));
+        if (TestRing.IsActive) TestResult.Text = Loc.T("tr.test.running");
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        _loading = true;
+        KeyBox.Password = _savedKey = "";
+        RevealButton.IsChecked = false;
+        _loading = false;
     }
 
     private void ShowProvider(ProviderInfo p)

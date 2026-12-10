@@ -208,7 +208,14 @@
   "upd.checking": "Verifica della presenza di aggiornamenti…",
   "upd.latest": "Sei aggiornato",
   "upd.found": "La versione {0} è disponibile",
-  "upd.install": "Installa e riavvia",
+  "upd.new.title": "Aggiornamento disponibile",
+  "upd.new.versions": "Versione {0}, hai la {1}",
+  "upd.whatsnew": "Novità",
+  "upd.now": "Aggiorna",
+  "upd.later": "Più tardi",
+  "upd.done": "Translato è stato aggiornato alla versione {0}",
+  "upd.ok": "OK",
+  "upd.failed": "Impossibile installare l’aggiornamento: {0}",
   "upd.downloading": "Download in corso… {0}%",
   "upd.unavailable": "Gli aggiornamenti automatici sono disponibili solo nella versione installata",
   "upd.error": "Impossibile verificare la presenza di aggiornamenti: {0}",
@@ -304,5 +311,6 @@
   "live.move": "Sposta",
   "hk.reset": "Reimposta",
   "hk.cancel.listening": "Premi un tasto o un pulsante del mouse. Premi Esc per annullare.",
-  "sel.hint.key": "Seleziona un’area · {0} per annullare"
+  "sel.hint.title": "Trascina un riquadro attorno al testo",
+  "sel.hint.cancel": "{0} per annullare"
 }

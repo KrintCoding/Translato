@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="Translato.UpdateDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    DefaultButton="Primary"
+    PrimaryButtonClick="Update_Click"
+    Style="{StaticResource DefaultContentDialogStyle}">
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">520</x:Double>
+    </ContentDialog.Resources>
+
+    <StackPanel Width="440">
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Width="48" Height="48" Source="ms-appx:///Assets/AppIcon.png" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock x:Name="TitleText" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                <TextBlock
+                    x:Name="VersionText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel x:Name="NotesSection" Margin="0,20,0,0" Spacing="8">
+            <TextBlock x:Name="NotesHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ScrollViewer
+                MaxHeight="300"
+                Padding="0,0,16,0"
+                HorizontalScrollBarVisibility="Disabled"
+                HorizontalScrollMode="Disabled"
+                IsTabStop="True">
+                <StackPanel x:Name="NotesList" Spacing="8" />
+            </ScrollViewer>
+        </StackPanel>
+
+        <StackPanel x:Name="ProgressSection" Margin="0,20,0,0" Spacing="8" Visibility="Collapsed">
+            <ProgressBar x:Name="Progress" Maximum="100" />
+            <TextBlock
+                x:Name="ProgressText"
+                AutomationProperties.LiveSetting="Polite"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</ContentDialog>

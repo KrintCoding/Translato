@@ -16,6 +16,7 @@ public sealed class SelectionWindow : NativeWindow
     private readonly Action<RECT?, Bitmap?> _done;
     private readonly IntPtr _prevForeground;
     private readonly float _scale;
+    private readonly Hint _hint;
     private POINT _start;
     private RECT _sel;
     private bool _dragging, _finished;
@@ -47,6 +48,7 @@ public sealed class SelectionWindow : NativeWindow
         _bounds = MonitorUnderCursor();
         _scale = DpiOfMonitor(_bounds) / 96f;
         _accent = Color.FromArgb(255, (int)(accent & 0xFF), (int)((accent >> 8) & 0xFF), (int)((accent >> 16) & 0xFF));
+        _hint = new Hint(_scale);
 
         try
         {
@@ -91,6 +93,7 @@ public sealed class SelectionWindow : NativeWindow
         if (_brightBmp != IntPtr.Zero) DeleteObject(_brightBmp);
         if (_dimBmp != IntPtr.Zero) DeleteObject(_dimBmp);
         _shot?.Dispose();
+        _hint.Dispose();
     }
 
     private static Bitmap Capture(RECT r)
@@ -159,8 +162,8 @@ public sealed class SelectionWindow : NativeWindow
 
     private RectangleF HintRect()
     {
-        float w = 420 * _scale, h = 44 * _scale;
-        return new RectangleF((_bounds.Width - w) / 2, 40 * _scale, w, h);
+        float w = MathF.Ceiling(_hint.Width), h = _hint.Height;
+        return new RectangleF(MathF.Round((_bounds.Width - w) / 2), 36 * _scale, w, h);
     }
 
     protected override IntPtr WndProc(uint msg, IntPtr w, IntPtr l)
@@ -285,19 +288,83 @@ public sealed class SelectionWindow : NativeWindow
         g.DrawString(text, font, Brushes.White, box.Left + px, box.Top + py);
     }
 
+    private sealed class Hint : IDisposable
+    {
+        public readonly Font Title, Body, Key;
+        public readonly StringFormat Fmt = (StringFormat)StringFormat.GenericTypographic.Clone();
+        public readonly string TitleText, Before, KeyText, After;
+        public readonly float Pad, Gap, KeyPad, Space, Height, TitleW, BeforeW, KeyW, AfterW, Width;
+
+        public Hint(float s)
+        {
+            Fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
+            Title = new Font("Segoe UI Semibold", 14 * s, FontStyle.Regular, GraphicsUnit.Pixel);
+            Body = new Font("Segoe UI", 13 * s, FontStyle.Regular, GraphicsUnit.Pixel);
+            Key = new Font("Segoe UI Semibold", 12 * s, FontStyle.Regular, GraphicsUnit.Pixel);
+            TitleText = Core.Loc.T("sel.hint.title");
+            KeyText = InputHook.Describe(Core.SettingsStore.Current.CancelHotkey, shortName: true);
+            var cancel = Core.Loc.T("sel.hint.cancel");
+            int i = cancel.IndexOf("{0}", StringComparison.Ordinal);
+            Before = i < 0 ? "" : cancel[..i].Trim();
+            After = i < 0 ? cancel.Trim() : cancel[(i + 3)..].Trim();
+            Pad = 18 * s; Gap = 14 * s; KeyPad = 7 * s; Space = 6 * s; Height = 40 * s;
+            using var probe = new Bitmap(1, 1);
+            using var g = Graphics.FromImage(probe);
+            float W(string t, Font f) => t.Length == 0 ? 0 : g.MeasureString(t, f, PointF.Empty, Fmt).Width;
+            TitleW = W(TitleText, Title);
+            BeforeW = Before.Length == 0 ? 0 : W(Before, Body) + Space;
+            KeyW = W(KeyText, Key) + 2 * KeyPad;
+            AfterW = After.Length == 0 ? 0 : W(After, Body) + Space;
+            Width = Pad + TitleW + 2 * Gap + 1 + BeforeW + KeyW + AfterW + Pad;
+        }
+
+        public void Dispose()
+        {
+            Title.Dispose();
+            Body.Dispose();
+            Key.Dispose();
+            Fmt.Dispose();
+        }
+    }
+
     private void DrawHint(Graphics g)
     {
+        var h = _hint;
         var r = HintRect();
-        using (var path = Rounded(r, 8 * _scale))
-        using (var bg = new SolidBrush(Color.FromArgb(240, 32, 32, 32)))
-        using (var border = new Pen(Color.FromArgb(60, 255, 255, 255), 1))
+        using (var path = Rounded(r, r.Height / 2))
+        using (var bg = new SolidBrush(Color.FromArgb(242, 28, 28, 30)))
+        using (var border = new Pen(Color.FromArgb(50, 255, 255, 255), 1))
         {
             g.FillPath(bg, path);
             g.DrawPath(border, path);
         }
-        using var font = new Font("Segoe UI", 14 * _scale, FontStyle.Regular, GraphicsUnit.Pixel);
-        using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(Core.Loc.F("sel.hint.key", InputHook.Describe(Core.SettingsStore.Current.CancelHotkey, shortName: true)), font, Brushes.White, r, fmt);
+        float cy = r.Top + r.Height / 2;
+        void Text(string t, Font f, Brush b, float x)
+        {
+            if (t.Length == 0) return;
+            g.DrawString(t, f, b, x, cy - f.GetHeight(g) / 2, h.Fmt);
+        }
+        using var dim = new SolidBrush(Color.FromArgb(185, 255, 255, 255));
+        float x = r.Left + h.Pad;
+        Text(h.TitleText, h.Title, Brushes.White, x);
+        x += h.TitleW + h.Gap;
+        using (var sep = new Pen(Color.FromArgb(60, 255, 255, 255), 1))
+            g.DrawLine(sep, x, r.Top + r.Height * 0.28f, x, r.Bottom - r.Height * 0.28f);
+        x += 1 + h.Gap;
+        Text(h.Before, h.Body, dim, x);
+        x += h.BeforeW;
+        float kh = 22 * _scale;
+        var key = new RectangleF(x, cy - kh / 2, h.KeyW, kh);
+        using (var kp = Rounded(key, 5 * _scale))
+        using (var kb = new SolidBrush(Color.FromArgb(255, 58, 58, 62)))
+        using (var ko = new Pen(Color.FromArgb(90, 255, 255, 255), 1))
+        {
+            g.FillPath(kb, kp);
+            g.DrawPath(ko, kp);
+        }
+        Text(h.KeyText, h.Key, Brushes.White, x + h.KeyPad);
+        x += h.KeyW;
+        Text(h.After, h.Body, dim, x + h.Space);
     }
 
     private static GraphicsPath Rounded(RectangleF r, float radius)

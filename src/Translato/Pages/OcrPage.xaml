@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="Translato.Pages.OcrPage"
+    NavigationCacheMode="Enabled"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:l="using:Translato.Core"
@@ -75,13 +76,13 @@
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE71E;" />
                     </controls:SettingsCard.HeaderIcon>
-                    <ToggleSwitch x:Name="UpscaleToggle" Toggled="Upscale_Toggled" />
+                    <ToggleSwitch x:Name="UpscaleToggle" OffContent="{l:Tr K=common.off}" OnContent="{l:Tr K=common.on}" Toggled="Upscale_Toggled" />
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="{l:Tr K=ocr.enhance.desc}" Header="{l:Tr K=ocr.enhance}">
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE706;" />
                     </controls:SettingsCard.HeaderIcon>
-                    <ToggleSwitch x:Name="EnhanceToggle" Toggled="Enhance_Toggled" />
+                    <ToggleSwitch x:Name="EnhanceToggle" OffContent="{l:Tr K=common.off}" OnContent="{l:Tr K=common.on}" Toggled="Enhance_Toggled" />
                 </controls:SettingsCard>
 
                 <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{l:Tr K=ocr.section.languages}" />

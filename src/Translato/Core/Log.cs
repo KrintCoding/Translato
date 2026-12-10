@@ -48,11 +48,11 @@ public static class AppPaths
         get
         {
             if (_dataDir != null) return _dataDir;
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Translato");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Edition.Name);
             Directory.CreateDirectory(dir);
             try
             {
-                var old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Translato", "settings.json");
+                var old = Path.Combine(Environment.GetFolderPath(Edition.MigrateFrom), "Translato", "settings.json");
                 var now = Path.Combine(dir, "settings.json");
                 if (File.Exists(old) && !File.Exists(now)) File.Copy(old, now);
             }

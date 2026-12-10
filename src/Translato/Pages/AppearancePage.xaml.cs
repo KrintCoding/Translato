@@ -1,10 +1,11 @@
-﻿using System.Drawing.Imaging;
+﻿using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
 using Translato.Core;
 using Translato.Native;
 using TextBlock = Microsoft.UI.Xaml.Controls.TextBlock;
@@ -21,33 +22,40 @@ public sealed partial class AppearancePage : Page
     private bool _loading = true;
     private readonly List<PresetItem> _presets;
     private readonly (Button Button, Border Swatch) _textColor, _backColor, _outlineColor;
-    private bool _previewQueued;
-    private OverlayWindow.PreviewScene? _scene;
+    private readonly WriteableBitmap _originalBitmap = new(PreviewRenderer.Width, PreviewRenderer.Height);
+    private readonly WriteableBitmap _resultBitmap = new(PreviewRenderer.Width, PreviewRenderer.Height);
+    private PreviewRenderer.Request? _wanted;
+    private string? _shownKey;
+    private OverlayWindow.PreviewScene? _shownScene;
+    private bool _previewRunning;
 
     private static OverlayStyle Cur => SettingsStore.Current.Overlay;
 
     public AppearancePage()
     {
         InitializeComponent();
-        var s = SettingsStore.Current;
-        foreach (var t in new[] { BoldToggle, ShadowToggle, FrameToggle })
-            t.Loaded += (sender, _) =>
-            {
-                var ts = (ToggleSwitch)sender;
-                ts.OnContent = Loc.T("common.on");
-                ts.OffContent = Loc.T("common.off");
-            };
+        PreviewOriginalImage.Source = _originalBitmap;
+        PreviewResultImage.Source = _resultBitmap;
         FontBar.Closed += (_, _) => FontBar.Visibility = Visibility.Collapsed;
 
         _presets = OverlayStyle.Presets.Select(p => new PresetItem(p.Key, p.Style)).ToList();
         _presets.Add(new PresetItem("style.custom", null));
         PresetBox.ItemsSource = _presets;
         FillFonts();
+        _loading = true;
 
         _textColor = ColorButton(TextColorCard, () => Cur.TextColor, v => Cur.TextColor = v);
         _backColor = ColorButton(BackColorCard, () => Cur.BackColor, v => Cur.BackColor = v);
         _outlineColor = ColorButton(OutlineColorCard, () => Cur.OutlineColor, v => Cur.OutlineColor = v);
 
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        var s = SettingsStore.Current;
+        FontBar.IsOpen = false;
+        FontBar.Visibility = Visibility.Collapsed;
+        _loading = true;
         LiveViewBox.SelectedItem = LiveViewBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.LiveDisplay) ?? LiveViewBox.Items[0];
         FrameToggle.IsOn = s.LiveFrameAlways;
 
@@ -111,7 +119,8 @@ public sealed partial class AppearancePage : Page
         if (file == null) return;
         try
         {
-            var families = FontRegistry.Import(file.Path);
+            var families = PreviewRenderer.ImportFont(file.Path);
+            _shownKey = null;
             FillFonts();
             if (families.Count > 0)
             {
@@ -243,15 +252,8 @@ public sealed partial class AppearancePage : Page
             Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
             FontFamily = new FontFamily("Consolas"),
         };
-        var picker = new ColorPicker
-        {
-            IsAlphaEnabled = false,
-            IsMoreButtonVisible = false,
-            IsColorSliderVisible = true,
-            IsColorChannelTextInputVisible = true,
-            IsHexInputVisible = true,
-        };
-        var flyout = new Flyout { Content = picker, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Left };
+        ColorPicker? picker = null;
+        var flyout = new Flyout { Placement = FlyoutPlacementMode.Left, AreOpenCloseAnimationsEnabled = false };
         var button = new Button
         {
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { hexText, swatch } },
@@ -261,12 +263,11 @@ public sealed partial class AppearancePage : Page
         if (card.Header is string header)
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, header);
 
-        void Apply(System.Drawing.Color c, bool fromPicker)
+        void Apply(System.Drawing.Color c)
         {
             var hex = OverlayStyle.ToHex(c);
             UpdateSwatch(swatch, hex);
             hexText.Text = hex;
-            if (!fromPicker) picker.Color = Windows.UI.Color.FromArgb(255, c.R, c.G, c.B);
             if (_loading || hex == get()) return;
             set(hex);
             StyleChanged();
@@ -275,10 +276,25 @@ public sealed partial class AppearancePage : Page
         flyout.Opening += (_, _) =>
         {
             var c = OverlayStyle.ParseColor(get(), System.Drawing.Color.White);
-            picker.Color = Windows.UI.Color.FromArgb(255, c.R, c.G, c.B);
+            var color = Windows.UI.Color.FromArgb(255, c.R, c.G, c.B);
+            if (picker != null)
+            {
+                picker.Color = color;
+                return;
+            }
+            picker = new ColorPicker
+            {
+                Color = color,
+                IsAlphaEnabled = false,
+                IsMoreButtonVisible = false,
+                IsColorSliderVisible = true,
+                IsColorChannelTextInputVisible = true,
+                IsHexInputVisible = true,
+            };
+            picker.ColorChanged += (_, args) =>
+                Apply(System.Drawing.Color.FromArgb(255, args.NewColor.R, args.NewColor.G, args.NewColor.B));
+            flyout.Content = picker;
         };
-        picker.ColorChanged += (_, args) =>
-            Apply(System.Drawing.Color.FromArgb(255, args.NewColor.R, args.NewColor.G, args.NewColor.B), fromPicker: true);
         card.Content = button;
         return (button, swatch);
     }
@@ -303,23 +319,39 @@ public sealed partial class AppearancePage : Page
         AppController.Instance.RefreshLiveAreas();
     }
 
-    private void QueuePreview()
+    private async void QueuePreview()
     {
-        if (_previewQueued) return;
-        _previewQueued = true;
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        _wanted = PreviewRenderer.Current();
+        if (_previewRunning) return;
+        _previewRunning = true;
+        try
         {
-            _previewQueued = false;
-            var scene = OverlayWindow.PreviewFor(Loc.Current);
-            if (scene != _scene)
+            while (_wanted is { } request && request.Key != _shownKey)
             {
-                _scene = scene;
-                using var original = OverlayWindow.RenderPreview(Cur, 1200, 600, scene, null);
-                PreviewOriginalImage.Source = ToImage(original);
+                _shownKey = request.Key;
+                try
+                {
+                    var (original, result) = await Task.Run(() => PreviewRenderer.Render(request));
+                    if (_shownScene != request.Scene) Copy(original, _originalBitmap);
+                    _shownScene = request.Scene;
+                    Copy(result, _resultBitmap);
+                }
+                catch (Exception e)
+                {
+                    Log.Error("Предпросмотр", e);
+                }
             }
-            using var result = OverlayWindow.RenderPreview(Cur, 1200, 600, scene, Loc.T(scene.SampleKey));
-            PreviewResultImage.Source = ToImage(result);
-        });
+        }
+        finally
+        {
+            _previewRunning = false;
+        }
+    }
+
+    private static void Copy(byte[] pixels, WriteableBitmap target)
+    {
+        pixels.CopyTo(0, target.PixelBuffer, 0, pixels.Length);
+        target.Invalidate();
     }
 
     private void PreviewSelector_Changed(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
@@ -328,15 +360,5 @@ public sealed partial class AppearancePage : Page
         bool original = sender.SelectedItem == PreviewOriginalItem;
         PreviewOriginalImage.Opacity = original ? 1 : 0;
         PreviewResultImage.Opacity = original ? 0 : 1;
-    }
-
-    private static BitmapImage ToImage(System.Drawing.Bitmap bmp)
-    {
-        using var ms = new MemoryStream();
-        bmp.Save(ms, ImageFormat.Png);
-        var img = new BitmapImage();
-        ms.Position = 0;
-        img.SetSource(ms.AsRandomAccessStream());
-        return img;
     }
 }

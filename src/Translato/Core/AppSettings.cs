@@ -65,6 +65,7 @@ public sealed class AppSettings
     public bool ShowTranslationInCapture { get; set; }
     public bool FirstRunDone { get; set; }
     public bool AutoUpdate { get; set; } = true;
+    public string? SeenVersion { get; set; }
 }
 
 public static class SettingsStore

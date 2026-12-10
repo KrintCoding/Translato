@@ -208,7 +208,14 @@
   "upd.checking": "업데이트를 확인하는 중…",
   "upd.latest": "최신 상태입니다",
   "upd.found": "버전 {0}을(를) 사용할 수 있습니다",
-  "upd.install": "설치 및 다시 시작",
+  "upd.new.title": "업데이트가 있습니다",
+  "upd.new.versions": "버전 {0}, 현재 버전 {1}",
+  "upd.whatsnew": "새로운 기능",
+  "upd.now": "업데이트",
+  "upd.later": "나중에",
+  "upd.done": "Translato가 버전 {0}(으)로 업데이트되었습니다",
+  "upd.ok": "확인",
+  "upd.failed": "업데이트를 설치하지 못했습니다: {0}",
   "upd.downloading": "다운로드 중… {0}%",
   "upd.unavailable": "자동 업데이트는 설치한 버전에서만 사용할 수 있습니다",
   "upd.error": "업데이트를 확인할 수 없습니다: {0}",
@@ -304,5 +311,6 @@
   "live.move": "이동",
   "hk.reset": "다시 설정",
   "hk.cancel.listening": "키나 마우스 단추를 누르세요. 취소하려면 Esc를 누르세요.",
-  "sel.hint.key": "영역 선택 · 취소하려면 {0}"
+  "sel.hint.title": "텍스트 주위로 드래그하세요",
+  "sel.hint.cancel": "취소하려면 {0}"
 }

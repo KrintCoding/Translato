@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="Translato.Pages.AppearancePage"
+    NavigationCacheMode="Enabled"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:l="using:Translato.Core"
@@ -42,16 +43,8 @@
                             HorizontalAlignment="Center"
                             CornerRadius="8">
                             <Grid>
-                                <Image x:Name="PreviewOriginalImage" Opacity="0" Stretch="Uniform">
-                                    <Image.OpacityTransition>
-                                        <ScalarTransition Duration="0:0:0.15" />
-                                    </Image.OpacityTransition>
-                                </Image>
-                                <Image x:Name="PreviewResultImage" Stretch="Uniform">
-                                    <Image.OpacityTransition>
-                                        <ScalarTransition Duration="0:0:0.15" />
-                                    </Image.OpacityTransition>
-                                </Image>
+                                <Image x:Name="PreviewOriginalImage" Opacity="0" Stretch="Uniform" />
+                                <Image x:Name="PreviewResultImage" Stretch="Uniform" />
                             </Grid>
                         </Border>
                     </Grid>
@@ -128,7 +121,7 @@
                         Content="{l:Tr K=set.style.reset}" />
                     <controls:SettingsExpander.Items>
                         <controls:SettingsCard Header="{l:Tr K=set.bold}">
-                            <ToggleSwitch x:Name="BoldToggle" Toggled="Style_Toggle_Changed" />
+                            <ToggleSwitch x:Name="BoldToggle" OffContent="{l:Tr K=common.off}" OnContent="{l:Tr K=common.on}" Toggled="Style_Toggle_Changed" />
                         </controls:SettingsCard>
                         <controls:SettingsCard x:Name="TextColorCard" Header="{l:Tr K=set.textColor}" />
                         <controls:SettingsCard x:Name="BackColorCard" Header="{l:Tr K=set.backColor}" />
@@ -170,7 +163,7 @@
                         </controls:SettingsCard>
                         <controls:SettingsCard x:Name="OutlineColorCard" Header="{l:Tr K=set.outlineColor}" />
                         <controls:SettingsCard Header="{l:Tr K=set.shadow}">
-                            <ToggleSwitch x:Name="ShadowToggle" Toggled="Style_Toggle_Changed" />
+                            <ToggleSwitch x:Name="ShadowToggle" OffContent="{l:Tr K=common.off}" OnContent="{l:Tr K=common.on}" Toggled="Style_Toggle_Changed" />
                         </controls:SettingsCard>
                         <controls:SettingsCard Header="{l:Tr K=set.corner}">
                             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -210,7 +203,7 @@
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE718;" />
                     </controls:SettingsCard.HeaderIcon>
-                    <ToggleSwitch x:Name="FrameToggle" Toggled="Frame_Toggled" />
+                    <ToggleSwitch x:Name="FrameToggle" OffContent="{l:Tr K=common.off}" OnContent="{l:Tr K=common.on}" Toggled="Frame_Toggled" />
                 </controls:SettingsCard>
             </StackPanel>
             </Grid>

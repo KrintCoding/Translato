@@ -22,6 +22,8 @@ public sealed partial class HotkeysPage : Page
     {
         C.HotkeyChanged += OnHotkeyChanged;
         C.StatusChanged += OnStatus;
+        ErrorBar.IsOpen = false;
+        ErrorBar.Visibility = Visibility.Collapsed;
         Show();
     }
 

@@ -18,6 +18,9 @@
     <Content Include="..\..\src\Translato\Strings\*.json" Link="Strings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\src\Translato\Core\TextLayout.cs" Link="Linked\TextLayout.cs" />
     <Compile Include="..\..\src\Translato\Core\Log.cs" Link="Linked\Log.cs" />
+    <Compile Include="..\..\src\Translato\Core\Memory.cs" Link="Linked\Memory.cs" />
+    <Compile Include="..\..\src\Translato\Core\Edition.cs" Link="Linked\Edition.cs" />
+    <Compile Include="..\..\src\Translato\Core\ReleaseNotes.cs" Link="Linked\ReleaseNotes.cs" />
     <Compile Include="..\..\src\Translato\Core\Secrets.cs" Link="Linked\Secrets.cs" />
     <Compile Include="..\..\src\Translato\Core\AppSettings.cs" Link="Linked\AppSettings.cs" />
     <Compile Include="..\..\src\Translato\Ocr\WindowsOcr.cs" Link="Linked\WindowsOcr.cs" />

@@ -21,7 +21,7 @@ public static class RapidEngine
         ReturnWordBox = true,
     };
 
-    private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(3);
     private static readonly object Gate = new();
     private static readonly Dictionary<Model, RapidOcr> Engines = new();
     private static Timer? _idleTimer;
@@ -89,7 +89,7 @@ public static class RapidEngine
             _idleTimer?.Dispose();
             _idleTimer = null;
         }
-        GC.Collect();
+        Memory.Trim();
     }
 
     private static RapidOcr Load(Model m)

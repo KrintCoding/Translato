@@ -208,7 +208,14 @@
   "upd.checking": "Es wird nach Updates gesucht…",
   "upd.latest": "Sie sind auf dem neuesten Stand",
   "upd.found": "Version {0} ist verfügbar",
-  "upd.install": "Installieren und neu starten",
+  "upd.new.title": "Update verfügbar",
+  "upd.new.versions": "Version {0}, installiert ist {1}",
+  "upd.whatsnew": "Neuerungen",
+  "upd.now": "Aktualisieren",
+  "upd.later": "Später",
+  "upd.done": "Translato wurde auf Version {0} aktualisiert",
+  "upd.ok": "OK",
+  "upd.failed": "Das Update konnte nicht installiert werden: {0}",
   "upd.downloading": "Download läuft… {0}%",
   "upd.unavailable": "Automatische Updates sind nur in der installierten Version verfügbar",
   "upd.error": "Die Suche nach Updates ist fehlgeschlagen: {0}",
@@ -304,5 +311,6 @@
   "live.move": "Verschieben",
   "hk.reset": "Zurücksetzen",
   "hk.cancel.listening": "Drücken Sie eine Taste oder Maustaste. Drücken Sie zum Abbrechen Esc.",
-  "sel.hint.key": "Bereich markieren · {0} zum Abbrechen"
+  "sel.hint.title": "Rahmen um den Text ziehen",
+  "sel.hint.cancel": "{0} zum Abbrechen"
 }

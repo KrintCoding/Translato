@@ -6,7 +6,6 @@
 
 **Translate text anywhere on your screen and read it in place.**
 
-Select text in a game, video or app, and Translato draws the translation over the original.<br>
 Text is recognized on your PC. Translation is free out of the box.
 
 <br>
@@ -18,9 +17,7 @@ Text is recognized on your PC. Translation is free out of the box.
 <br><br>
 
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square)
-![x64](https://img.shields.io/badge/arch-x64-0078D4?style=flat-square)
 ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f?style=flat-square)
-![.NET 10 · WinUI 3](https://img.shields.io/badge/.NET%2010-WinUI%203-512BD4?style=flat-square)
 ![Interface: 15 languages](https://img.shields.io/badge/interface-15%20languages-F28C28?style=flat-square)
 
 <img src="https://flagcdn.com/20x15/gb.png" width="20" height="15" alt=""> [English](README.md) · <img src="https://flagcdn.com/20x15/ru.png" width="20" height="15" alt=""> [Русский](README.ru.md) · <img src="https://flagcdn.com/20x15/ua.png" width="20" height="15" alt=""> [Українська](README.uk.md)
@@ -29,7 +26,20 @@ Text is recognized on your PC. Translation is free out of the box.
 
 <br>
 
-<img src="docs/images/hero-en.png" alt="An English translation drawn over a Japanese subtitle in Life is Strange: the original frame on the left, the translated one on the right" width="100%" />
+<table>
+<tr>
+<td width="50%" align="center"><b>Select and translate</b> &nbsp;<kbd>F8</kbd><br><sub>Apps, comics, games, documents</sub></td>
+<td width="50%" align="center"><b>Live subtitles</b> &nbsp;<kbd>Shift</kbd>+<kbd>F8</kbd><br><sub>Videos, streams, game dialogue</sub></td>
+</tr>
+<tr>
+<td><img src="docs/images/demo-select.gif" alt="Selecting Japanese text in a comic with F8 and getting the English translation drawn over the speech bubbles" width="100%" /></td>
+<td><img src="docs/images/demo-live.gif" alt="Pinning the subtitle line of a video with Shift+F8; each new Japanese line is replaced with English" width="100%" /></td>
+</tr>
+<tr>
+<td align="center"><sub>Press F8 and drag a frame around the text. The translation appears in its place.</sub></td>
+<td align="center"><sub>Press Shift+F8 and frame the subtitle line once. Each new line is translated as it appears.</sub></td>
+</tr>
+</table>
 
 </div>
 
@@ -38,20 +48,6 @@ Text is recognized on your PC. Translation is free out of the box.
 <table>
 <tr>
 <td width="50%" valign="top">
-
-### Translate with one key
-Press <kbd>F8</kbd>, drag a frame around the text and read the translation where the text was. Click anywhere to hide it. No copying and no extra window to watch.
-
-</td>
-<td width="50%" valign="top">
-
-### Pinned areas
-Press <kbd>Shift</kbd>+<kbd>F8</kbd> to pin a subtitle line, dialogue box or chat. Translato translates it again every time the text changes. Resize, move or pause it, and it returns after a restart.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
 
 ### Recognition on your PC
 Built-in PaddleOCR models read the text without an internet connection and without language packs. Only the recognized text goes to the translation service. Screenshots are never saved or sent.
@@ -82,6 +78,9 @@ Mica, light and dark themes, a tray icon and start with Windows. The interface i
 
 ## Screenshots
 
+<img src="docs/images/hero-en.png" alt="Life is Strange: a Japanese subtitle translated into English" width="100%" />
+<p align="center"><sub>Life is Strange: a Japanese subtitle translated into English</sub></p>
+
 <table>
 <tr>
 <td width="50%"><img src="docs/images/en-home.png" alt="Home page with the source and target language" /></td>
@@ -90,14 +89,6 @@ Mica, light and dark themes, a tray icon and start with Windows. The interface i
 <tr>
 <td align="center"><sub><b>Home.</b> Languages and the translation service in one place</sub></td>
 <td align="center"><sub><b>Translation appearance.</b> Every change shows up in the preview</sub></td>
-</tr>
-<tr>
-<td><img src="docs/images/pinned-area-en.png" alt="A pinned area with its frame and toolbar" /></td>
-<td><img src="docs/images/en-translation.png" alt="Translation services page" /></td>
-</tr>
-<tr>
-<td align="center"><sub><b>Pinned area.</b> Hover to resize, move, pause or close it</sub></td>
-<td align="center"><sub><b>Translation.</b> Free service or your own key</sub></td>
 </tr>
 </table>
 
@@ -129,10 +120,6 @@ Uninstall Translato in Windows **Settings → Apps**. Your settings in `%AppData
 
 ## Get started
 
-1. Press <kbd>F8</kbd> and drag a frame around text anywhere on the screen.
-2. Read the translation. Click anywhere to hide it.
-3. For text that keeps changing, such as subtitles or chat, press <kbd>Shift</kbd>+<kbd>F8</kbd> and select the area to pin it.
-
 The source language is detected automatically. The target language and the translation service are on the **Home** page.
 
 | Action | Default |
@@ -142,21 +129,15 @@ The source language is detected automatically. The target language and the trans
 | Cancel selection | <kbd>Esc</kbd> or right-click |
 | Hide translation | Click anywhere. The click isn't passed to the app below. |
 
-You can change the shortcuts on the **Shortcuts** page and use a key, a key combination, mouse button 4 or 5, or the middle mouse button. The tray menu can also translate the full screen and remove all pinned areas.
+You can change the shortcuts on the **Shortcuts** page and use a key, a key combination, mouse button 4 or 5, or the middle mouse button. The tray menu can also translate the full screen and remove all pinned areas. Hover a pinned area to resize, move, pause or close it.
 
 ## How it works
 
-1. **Capture.** Translato copies the selected area of the screen into memory. Its own windows are excluded from capture, so an old translation never ends up in the next one.
-2. **Recognition.** The built-in PaddleOCR models (through RapidOcrNet and ONNX Runtime) or Windows OCR find lines and words on your PC.
-3. **Layout.** Words are grouped into paragraphs, columns and list items. Text size and colors are taken from the original.
-4. **Translation.** The text goes to the service you selected. Repeated text is taken from an in-memory cache.
-5. **Overlay.** The translation is drawn in a transparent window over the original text.
-
-A pinned area repeats these steps whenever the text in it changes.
+Translato copies the selected area into memory, recognizes the text on your PC, groups it into paragraphs, columns and lists, translates it with the service you chose and draws the result in a transparent window over the original. A pinned area repeats this whenever its text changes.
 
 ## Languages
 
-Translato reads the text on your screen, then a translation service translates it. The **source language** is the language of the text on the screen. Leave it on **Detect automatically** or pick one of 33 languages on the **Home** page. The **target language** can be any of the same 33 languages, as long as your translation service supports it.
+Leave the **source language** on **Detect automatically** or pick one of 33 languages on the **Home** page. The **target language** can be any of the same 33, if your translation service supports it.
 
 The built-in recognition needs no internet connection and nothing to install. It reads 25 languages:
 
@@ -195,7 +176,7 @@ Free tiers are set by each service and can change.
 
 **Fallback translation.** If a cloud service fails or runs out of quota, MyMemory translates the text instead. Turn this off on the **Translation** page under **Fallback translation**. LibreTranslate, Ollama and custom servers never fall back, so their text doesn't leave the server you chose.
 
-Free translation is provided by [MyMemory](https://mymemory.translated.net) (Translated). Translato follows its [terms of use](https://mymemory.translated.net/terms-and-conditions): one paragraph per request, at most 4 requests at a time, repeated text from the cache, and no attempts to get around the limits.
+Translato follows MyMemory's [terms of use](https://mymemory.translated.net/terms-and-conditions): one paragraph per request, at most 4 requests at a time, repeated text from the cache, and no attempts to get around the limits.
 
 ## Privacy
 
@@ -254,7 +235,7 @@ The built-in recognition does. Translation needs a service: use Ollama on your P
 <details>
 <summary><b>Will the translation show up in my screenshots or stream?</b></summary>
 
-No. Translation windows are excluded from screen capture, so Translato doesn't read its own output. As a result, they don't appear in screenshots, recordings or streams either. To hide the main window from capture too, turn on **Settings → Hide window from screen capture**.
+Not by default: translation windows are excluded from screen capture. To show them in recordings and streams (OBS, NVIDIA, Discord), turn on **Settings → Show translation in screen recordings**. To hide the main window from capture, turn on **Settings → Hide window from screen capture**.
 </details>
 
 <details>
@@ -278,21 +259,15 @@ The first build downloads the recognition models (about 51 MB). Tests, the insta
 - **Found a bug?** [Open an issue](https://github.com/KrintCoding/Translato/issues/new/choose) and describe the steps that lead to it. The form asks for your Windows and Translato versions.
 - **Have an idea or a question?** [Open an issue](https://github.com/KrintCoding/Translato/issues/new/choose) as well. Before posting, check the [FAQ](#faq) and [existing issues](https://github.com/KrintCoding/Translato/issues).
 - **Found a security problem?** Don't post it publicly. Report it privately as described in [SECURITY.md](SECURITY.md).
+- **Want to help?** Interface translations and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 You can write in English, Russian or Ukrainian.
 
-## Contributing
-
-Bug reports, interface translations and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
-
 ## Support the project
 
-Translato is free and has no ads. If it saves you time, you can support its development:
+Translato is free and has no ads. If it saves you time, leave a one-time tip on Ko-fi or subscribe on Patreon:
 
 <a href="https://ko-fi.com/krint"><img src="https://img.shields.io/badge/Ko--fi-Support_me-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Ko-fi" height="32" /></a> <a href="https://www.patreon.com/cw/Krint"><img src="https://img.shields.io/badge/Patreon-Support_me-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" height="32" /></a>
-
-- [Ko-fi](https://ko-fi.com/krint): a one-time tip
-- [Patreon](https://www.patreon.com/cw/Krint): a monthly subscription
 
 A star on GitHub and a bug report help too.
 
@@ -306,5 +281,6 @@ Translato is free software under the [GNU General Public License v3.0](LICENSE) 
 
 - Text recognition uses [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) models (Apache-2.0) in the ONNX format from [RapidOCR](https://github.com/RapidAI/RapidOCR), run by [RapidOcrNet](https://github.com/BobLd/RapidOcrNet) and [ONNX Runtime](https://github.com/microsoft/onnxruntime).
 - Free translation is provided by [MyMemory](https://mymemory.translated.net) by Translated.
+- The demo clips use [Pepper&Carrot](https://www.peppercarrot.com) by David Revoy (CC BY 4.0) and [Sintel](https://durian.blender.org) by the Blender Foundation (CC BY 3.0). The Japanese subtitles in the Sintel clip were added for the demo.
 
 All third-party components and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -208,7 +208,14 @@
   "upd.checking": "Buscando actualizaciones…",
   "upd.latest": "Estás al día",
   "upd.found": "La versión {0} está disponible",
-  "upd.install": "Instalar y reiniciar",
+  "upd.new.title": "Actualización disponible",
+  "upd.new.versions": "Versión {0}, tienes la {1}",
+  "upd.whatsnew": "Novedades",
+  "upd.now": "Actualizar",
+  "upd.later": "Más tarde",
+  "upd.done": "Translato se ha actualizado a la versión {0}",
+  "upd.ok": "Entendido",
+  "upd.failed": "No se pudo instalar la actualización: {0}",
   "upd.downloading": "Descargando… {0}%",
   "upd.unavailable": "Las actualizaciones automáticas solo están disponibles en la versión instalada",
   "upd.error": "No se pudieron buscar actualizaciones: {0}",
@@ -304,5 +311,6 @@
   "live.move": "Mover",
   "hk.reset": "Restablecer",
   "hk.cancel.listening": "Presiona una tecla o un botón del mouse. Presiona Esc para cancelar.",
-  "sel.hint.key": "Selecciona un área · {0} para cancelar"
+  "sel.hint.title": "Arrastra un marco alrededor del texto",
+  "sel.hint.cancel": "{0} para cancelar"
 }

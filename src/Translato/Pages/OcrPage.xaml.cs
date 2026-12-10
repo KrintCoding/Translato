@@ -1,5 +1,6 @@
 ﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using Translato.Core;
 using Translato.Ocr;
 
@@ -19,6 +20,11 @@ public sealed partial class OcrPage : Page
         var engine = ScreenOcr.UseBuiltin ? "builtin" : "windows";
         EngineBox.SelectedItem = EngineBox.Items.OfType<ComboBoxItem>().First(i => (string)i.Tag == engine);
         _loading = false;
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        if (!_installing) InstallBar.IsOpen = false;
         Refresh();
     }
 
@@ -48,22 +54,7 @@ public sealed partial class OcrPage : Page
             BuiltinCount.Text = Loc.F("ocr.builtin.count", list.Count);
         }
 
-        var langs = WindowsOcr.InstalledLanguages;
-        bool canRemove = langs.Count > 1 && !_installing;
-        var installed = langs.Select(l =>
-        {
-            var pack = OcrPacks.PackOf(l.LanguageTag);
-            return new OcrLanguageItem(char.ToUpper(l.NativeName[0]) + l.NativeName[1..], l.LanguageTag, pack ?? "",
-                canRemove && pack != null, langs.Count > 1 ? null : Loc.T("ocr.remove.last"));
-        }).ToList();
-        LanguagesExpander.ItemsSource = installed;
-        LanguagesCount.Text = installed.Count == 0
-            ? Loc.T("ocr.languages.none")
-            : Loc.F("ocr.languages.count", installed.Count);
-
-        var packs = OcrPacks.Available();
-        AddCombo.ItemsSource = packs;
-        AddCard.Visibility = packs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!builtin) RefreshWindowsLanguages();
 
         var src = Languages.Get(SettingsStore.Current.SourceLang);
         bool auto = Languages.IsAuto(src.Code);
@@ -86,9 +77,28 @@ public sealed partial class OcrPage : Page
                 MissingBar.Message = Loc.F(builtin ? "ocr.builtin.unsupported" : "ocr.missing.msg", src.NativeName);
             else MissingBar.Message = Loc.F("ocr.noPack.msg", src.NativeName);
         }
-        var preselect = packs.FirstOrDefault(p => p.Tag == _missingTag);
-        AddCombo.SelectedItem = preselect;
+        AddCombo.SelectedItem = (AddCombo.ItemsSource as List<OcrPackItem>)?.FirstOrDefault(p => p.Tag == _missingTag);
         InstallButton.IsEnabled = !_installing && AddCombo.SelectedItem != null;
+    }
+
+    private void RefreshWindowsLanguages()
+    {
+        var langs = WindowsOcr.InstalledLanguages;
+        bool canRemove = langs.Count > 1 && !_installing;
+        var installed = langs.Select(l =>
+        {
+            var pack = OcrPacks.PackOf(l.LanguageTag);
+            return new OcrLanguageItem(char.ToUpper(l.NativeName[0]) + l.NativeName[1..], l.LanguageTag, pack ?? "",
+                canRemove && pack != null, langs.Count > 1 ? null : Loc.T("ocr.remove.last"));
+        }).ToList();
+        LanguagesExpander.ItemsSource = installed;
+        LanguagesCount.Text = installed.Count == 0
+            ? Loc.T("ocr.languages.none")
+            : Loc.F("ocr.languages.count", installed.Count);
+
+        var packs = OcrPacks.Available();
+        AddCombo.ItemsSource = packs;
+        AddCard.Visibility = packs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private string? _missingTag;

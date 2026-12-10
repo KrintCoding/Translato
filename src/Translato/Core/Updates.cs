@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 
 namespace Translato.Core;
 
-public sealed record UpdateInfo(string Version, string DownloadUrl, string? Sha256);
+public sealed record UpdateInfo(string Version, string DownloadUrl, string? Sha256, string? Notes);
 
 public static class Updates
 {
@@ -14,18 +14,65 @@ public static class Updates
         Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "RepositoryUrl")?.Value ?? "";
 
-    public static Version CurrentVersion => Assembly.GetExecutingAssembly().GetName().Version is { } v
+#if TESTBUILD
+    private static readonly bool Simulated = Environment.GetCommandLineArgs().Contains("--updated");
+#endif
+
+    public static Version CurrentVersion =>
+#if TESTBUILD
+        Simulated ? new Version(1, 2, 0) :
+#endif
+        Assembly.GetExecutingAssembly().GetName().Version is { } v
         ? new Version(v.Major, v.Minor, Math.Max(0, v.Build))
         : new Version(1, 0, 0);
 
     public static bool Supported => !string.IsNullOrWhiteSpace(RepositoryUrl) && IsInstalled;
 
+    private static string ApiUrl => $"https://api.github.com/repos/{new Uri(RepositoryUrl.TrimEnd('/')).AbsolutePath.Trim('/')}/releases";
+
+    public static bool JustUpdated { get; private set; }
+
+    public static void DetectUpdated(bool firstRun)
+    {
+        if (string.IsNullOrWhiteSpace(RepositoryUrl)) return;
+#if TESTBUILD
+        JustUpdated = Simulated;
+#else
+        var current = CurrentVersion.ToString(3);
+        var seen = SettingsStore.Current.SeenVersion;
+        if (seen == current) return;
+        if (firstRun || (Version.TryParse(seen, out var v) && v > CurrentVersion)) MarkSeen(current);
+        else JustUpdated = true;
+#endif
+    }
+
+    public static void MarkSeen(string version)
+    {
+        JustUpdated = false;
+        SettingsStore.Update(s => s.SeenVersion = version);
+    }
+
+    public static void PostponeWhatsNew() => JustUpdated = false;
+
+    public static async Task<string?> CurrentNotesAsync()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var resp = await Client.GetAsync($"{ApiUrl}/tags/v{CurrentVersion.ToString(3)}", cts.Token);
+        if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        resp.EnsureSuccessStatusCode();
+        return JsonNode.Parse(await resp.Content.ReadAsStringAsync(cts.Token))?["body"]?.GetValue<string>();
+    }
+
     public static bool IsInstalled
     {
         get
         {
+#if TESTBUILD
+            return true;
+#else
             var dir = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd('\\'));
             return dir.Parent != null && dir.Parent.EnumerateFiles("unins*.exe").Any();
+#endif
         }
     }
 
@@ -55,8 +102,7 @@ public static class Updates
     public static async Task<UpdateInfo?> CheckAsync()
     {
         if (!Supported) return null;
-        var repo = new Uri(RepositoryUrl.TrimEnd('/')).AbsolutePath.Trim('/');
-        var json = JsonNode.Parse(await Client.GetStringAsync($"https://api.github.com/repos/{repo}/releases/latest"));
+        var json = JsonNode.Parse(await Client.GetStringAsync($"{ApiUrl}/latest"));
         var tag = json?["tag_name"]?.GetValue<string>() ?? "";
         if (!Version.TryParse(tag.TrimStart('v', 'V').Split('-')[0], out var parsed)) return Pending = null;
         var latest = new Version(parsed.Major, parsed.Minor, Math.Max(0, parsed.Build));
@@ -68,10 +114,10 @@ public static class Updates
         var digest = asset?["digest"]?.GetValue<string>();
         var sha = digest?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true ? digest[7..] : null;
         if (string.IsNullOrEmpty(sha)) return Pending = null;
-        return Pending = new UpdateInfo(latest.ToString(3), url, sha);
+        return Pending = new UpdateInfo(latest.ToString(3), url, sha, json?["body"]?.GetValue<string>());
     }
 
-    public static async Task DownloadAndRestartAsync(UpdateInfo info, Action<int> progress)
+    public static async Task DownloadAndRestartAsync(UpdateInfo info, Action<int> progress, CancellationToken ct)
     {
         string path;
         if (await ReadyFileAsync(info) is { } ready)
@@ -83,15 +129,16 @@ public static class Updates
             _progress = progress;
             try
             {
-                path = await SharedDownload(info);
+                path = await SharedDownload(info).WaitAsync(ct);
             }
             finally
             {
                 _progress = null;
             }
         }
+        ct.ThrowIfCancellationRequested();
         if (File.Exists(MarkerPath)) File.Delete(MarkerPath);
-        InstallAndExit(path);
+        InstallAndExit(info, path);
     }
 
     private static readonly object DownloadGate = new();
@@ -128,7 +175,7 @@ public static class Updates
         }
     }
 
-    private static string UpdateDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Translato.Update");
+    private static string UpdateDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Edition.Id + ".Update");
     private static string MarkerPath => Path.Combine(UpdateDir, "pending.json");
 
     public static string? DownloadedVersion { get; private set; } = ReadMarkerVersion();
@@ -201,8 +248,12 @@ public static class Updates
 
     private static void StartInstaller(string path, string mode)
     {
+#if TESTBUILD
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 4 127.0.0.1 >nul & start \"\" \"{Environment.ProcessPath}\" --updated") { CreateNoWindow = true });
+#else
         var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Translato.exe");
         Process.Start(new ProcessStartInfo(path, $"{mode} /SUPPRESSMSGBOXES /NORESTART /UPDATE \"/APPEXE={exe}\"") { UseShellExecute = true });
+#endif
     }
 
     public static bool IsPerMachine
@@ -228,9 +279,12 @@ public static class Updates
         }
     }
 
-    private static void InstallAndExit(string path)
+    private static void InstallAndExit(UpdateInfo info, string path)
     {
         StartInstaller(path, "/SILENT");
+#if !TESTBUILD
+        MarkSeen(info.Version);
+#endif
         App.Current.Quit();
     }
 

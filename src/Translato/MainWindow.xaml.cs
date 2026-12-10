@@ -2,6 +2,7 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using Translato.Core;
 using Translato.Native;
 using Translato.Pages;
@@ -14,6 +15,10 @@ public sealed partial class MainWindow : Window
 {
     private bool _reallyClosing;
 
+    public static bool PaneOpen { get; private set; } = true;
+
+    private static int _created;
+
     public IntPtr Hwnd { get; }
 
     public MainWindow()
@@ -25,7 +30,8 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        AppWindow.Title = "Translato";
+        AppWindow.Title = Edition.Name;
+        AppTitleBar.Title = Edition.Name;
 
         double scale = Win32.GetDpiForWindow(Hwnd) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(1040 * scale), (int)(760 * scale)));
@@ -41,9 +47,8 @@ public sealed partial class MainWindow : Window
             if (_reallyClosing) return;
             if (SettingsStore.Current.CloseToTray)
             {
-                e.Cancel = true;
-                AppWindow.Hide();
                 App.Current.OnHiddenToTray();
+                LeavePages();
             }
             else
             {
@@ -52,21 +57,35 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        Closed += (_, _) => App.Current.OnMainWindowClosed(this);
+
         Activated += (_, e) =>
         {
             if (e.WindowActivationState == WindowActivationState.Deactivated && AppController.Instance.IsRebinding)
                 AppController.Instance.CancelRebind();
+            if (e.WindowActivationState != WindowActivationState.Deactivated) OfferUpdate();
         };
+        RootGrid.Loaded += (_, _) => OfferUpdate();
 
         ApplyTheme();
-        RootGrid.ActualThemeChanged += (_, _) => ApplyCaptionColors();
+        RootGrid.ActualThemeChanged += (_, _) =>
+        {
+            ForgetPages();
+            ApplyCaptionColors();
+        };
         RootGrid.AddHandler(UIElement.PointerPressedEvent,
             new Microsoft.UI.Xaml.Input.PointerEventHandler(ReleaseTextFocus), handledEventsToo: true);
-        NavFrame.Navigated += (_, e) =>
-        {
-            if (e.Content is FrameworkElement page) page.Loaded += (_, _) => LocalizeToggles(page);
-        };
         NavView.SelectedItem = NavView.MenuItems[0];
+        if (_created++ > 0)
+            NavView.Loaded += (_, _) =>
+            {
+                NavView.IsPaneOpen = !PaneOpen;
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => NavView.IsPaneOpen = PaneOpen);
+            };
+        PreviewRenderer.Warm();
+#if TESTBUILD
+        StartBench();
+#endif
     }
 
     private void ReleaseTextFocus(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
@@ -88,21 +107,6 @@ public sealed partial class MainWindow : Window
         if (!FocusSink.Focus(FocusState.Programmatic)) Log.Write("ReleaseFocus: фокус не принят");
     }
 
-    private static void LocalizeToggles(DependencyObject root)
-    {
-        int n = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
-        for (int i = 0; i < n; i++)
-        {
-            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
-            if (child is ToggleSwitch t)
-            {
-                t.OnContent = Loc.T("common.on");
-                t.OffContent = Loc.T("common.off");
-            }
-            LocalizeToggles(child);
-        }
-    }
-
     public void ReloadTexts()
     {
         foreach (var item in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
@@ -111,9 +115,37 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(PaneToggleButton, Loc.T("nav.menu"));
         if (NavFrame.CurrentSourcePageType is { } page)
         {
-            NavFrame.Navigate(page);
-            NavFrame.BackStack.Clear();
+            ForgetPages();
+            Show(page);
         }
+    }
+
+    private void LeavePages()
+    {
+        if (AppController.Instance.IsRebinding) AppController.Instance.CancelRebind();
+        NavFrame.Navigate(typeof(Page), null, new SuppressNavigationTransitionInfo());
+        NavFrame.BackStack.Clear();
+        ForgetPages();
+        PreviewRenderer.Forget();
+    }
+
+    private void ForgetPages()
+    {
+        int size = NavFrame.CacheSize;
+        NavFrame.CacheSize = 0;
+        NavFrame.CacheSize = size;
+    }
+
+    private void Show(Type page)
+    {
+        NavFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
+        NavFrame.BackStack.Clear();
+        if (NavFrame.Content is Page { Content: Panel root })
+            foreach (var scroll in root.Children.OfType<ScrollViewer>())
+            {
+                scroll.UpdateLayout();
+                scroll.ChangeView(null, 0, null, disableAnimation: true);
+            }
     }
 
     private void CenterOnScreen()
@@ -185,21 +217,25 @@ public sealed partial class MainWindow : Window
     }
 
 
-    private void PaneToggle_Click(object sender, RoutedEventArgs e) => NavView.IsPaneOpen = !NavView.IsPaneOpen;
+    private void PaneToggle_Click(object sender, RoutedEventArgs e)
+    {
+        NavView.IsPaneOpen = !NavView.IsPaneOpen;
+        PaneOpen = NavView.IsPaneOpen;
+    }
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (args.IsSettingsSelected)
         {
-            NavFrame.Navigate(typeof(SettingsPage));
+            Show(typeof(SettingsPage));
             return;
         }
         if (args.SelectedItem is NavigationViewItem item)
         {
-            NavFrame.Navigate((string)item.Tag switch
+            Show((string)item.Tag switch
             {
                 "translation" => typeof(TranslationPage),
-            "appearance" => typeof(AppearancePage),
+                "appearance" => typeof(AppearancePage),
                 "ocr" => typeof(OcrPage),
                 "hotkeys" => typeof(HotkeysPage),
                 "settings" => typeof(SettingsPage),

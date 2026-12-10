@@ -94,12 +94,13 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <PublishReadyToRun>false</PublishReadyToRun>
+    <PublishReadyToRun>true</PublishReadyToRun>
     <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
 
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <DefineConstants Condition="'$(TestBuild)' == 'true'">$(DefineConstants);TESTBUILD</DefineConstants>
   </PropertyGroup>
 
   <Target Name="TrimUnusedWindowsAppSdkNatives" AfterTargets="Publish">

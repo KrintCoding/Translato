@@ -5,7 +5,7 @@ namespace Translato.Native;
 
 public sealed class TrayIcon : NativeWindow
 {
-    public const string ClassName = "Translato.TrayHost";
+    public const string ClassName = Translato.Core.Edition.Id + ".TrayHost";
     private const uint WM_TRAY = WM_APP + 10;
     private const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
     private const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4;

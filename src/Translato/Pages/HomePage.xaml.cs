@@ -45,15 +45,17 @@ public sealed partial class HomePage : Page
         SourceBox.SelectedItem = _sources.FirstOrDefault(l => string.Equals(l.Code, s.SourceLang, StringComparison.OrdinalIgnoreCase)) ?? _sources[0];
         TargetBox.SelectedItem = Languages.Get(s.TargetLang);
         _loading = false;
-        OnStatus(C.Status);
-        OnHotkey();
-        OnRegion();
-        OnLive();
+        ShowStatus(C.Status);
+        ShowHotkey();
+        ShowRegion();
+        ShowLive();
         var p = ProviderCatalog.Get(s.Provider);
         ProviderCard.Description = p.Name;
     }
 
-    private void OnStatus(StatusInfo st) => DispatcherQueue.TryEnqueue(() =>
+    private void OnStatus(StatusInfo st) => DispatcherQueue.TryEnqueue(() => ShowStatus(st));
+
+    private void ShowStatus(StatusInfo st)
     {
         StatusBar.Severity = st.Kind switch
         {
@@ -64,27 +66,33 @@ public sealed partial class HomePage : Page
         };
         StatusBar.Title = st.Title;
         StatusBar.Message = st.Message;
-    });
+    }
 
-    private void OnHotkey() => DispatcherQueue.TryEnqueue(() => HotkeyChip.Text = C.HotkeyShortName);
+    private void OnHotkey() => DispatcherQueue.TryEnqueue(ShowHotkey);
 
-    private void OnLive() => DispatcherQueue.TryEnqueue(() =>
+    private void ShowHotkey() => HotkeyChip.Text = C.HotkeyShortName;
+
+    private void OnLive() => DispatcherQueue.TryEnqueue(() => ShowLive());
+
+    private void ShowLive()
     {
         int n = C.LiveCount;
         LiveDesc.Text = n == 0
             ? Loc.F("home.live.desc", C.PinHotkeyName)
             : Loc.F("home.live.count", n, C.PinHotkeyName);
         ClearLiveButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-    });
+    }
 
-    private void OnRegion() => DispatcherQueue.TryEnqueue(() =>
+    private void OnRegion() => DispatcherQueue.TryEnqueue(() => ShowRegion());
+
+    private void ShowRegion()
     {
         var r = SettingsStore.Current.Region;
         RegionCard.Description = r == null
             ? Loc.T("home.region.none")
             : Loc.F("home.region.size", r.Width, r.Height);
         ForgetButton.IsEnabled = r != null;
-    });
+    }
 
     private async void Select_Click(object sender, RoutedEventArgs e)
     {

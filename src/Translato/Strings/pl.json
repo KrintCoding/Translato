@@ -208,7 +208,14 @@
   "upd.checking": "Sprawdzanie dostępności aktualizacji…",
   "upd.latest": "Masz najnowszą wersję",
   "upd.found": "Dostępna jest wersja {0}",
-  "upd.install": "Zainstaluj i uruchom ponownie",
+  "upd.new.title": "Dostępna aktualizacja",
+  "upd.new.versions": "Wersja {0}, masz {1}",
+  "upd.whatsnew": "Co nowego",
+  "upd.now": "Aktualizuj",
+  "upd.later": "Później",
+  "upd.done": "Zaktualizowano Translato do wersji {0}",
+  "upd.ok": "Rozumiem",
+  "upd.failed": "Nie udało się zainstalować aktualizacji: {0}",
   "upd.downloading": "Pobieranie… {0}%",
   "upd.unavailable": "Aktualizacje automatyczne są dostępne tylko w wersji zainstalowanej",
   "upd.error": "Nie można sprawdzić aktualizacji: {0}",
@@ -304,5 +311,6 @@
   "live.move": "Przenieś",
   "hk.reset": "Resetuj",
   "hk.cancel.listening": "Naciśnij klawisz lub przycisk myszy. Esc — anuluj.",
-  "sel.hint.key": "Zaznacz obszar · {0} — anuluj"
+  "sel.hint.title": "Obrysuj tekst ramką",
+  "sel.hint.cancel": "{0} anuluj"
 }

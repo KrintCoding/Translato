@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="Translato.Pages.TranslationPage"
+    NavigationCacheMode="Enabled"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:l="using:Translato.Core"
@@ -176,7 +177,7 @@
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE8C9;" />
                     </controls:SettingsCard.HeaderIcon>
-                    <ToggleSwitch x:Name="FallbackToggle" Toggled="Fallback_Toggled" />
+                    <ToggleSwitch x:Name="FallbackToggle" OffContent="{l:Tr K=common.off}" OnContent="{l:Tr K=common.on}" Toggled="Fallback_Toggled" />
                 </controls:SettingsCard>
 
             </StackPanel>
