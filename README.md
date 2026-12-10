@@ -14,8 +14,6 @@ Text is recognized on your PC. Translation is free out of the box.
 
 <a href="https://ko-fi.com/krint"><img src="https://img.shields.io/badge/Ko--fi-Support_me-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Ko-fi" height="32" /></a> <a href="https://www.patreon.com/cw/Krint"><img src="https://img.shields.io/badge/Patreon-Support_me-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" height="32" /></a>
 
-<br><br>
-
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square)
 ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f?style=flat-square)
 ![Interface: 15 languages](https://img.shields.io/badge/interface-15%20languages-F28C28?style=flat-square)
