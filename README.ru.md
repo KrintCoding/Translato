@@ -14,8 +14,6 @@
 
 <a href="https://ko-fi.com/krint"><img src="https://img.shields.io/badge/Ko--fi-%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Ko-fi" height="32" /></a> <a href="https://www.patreon.com/cw/Krint"><img src="https://img.shields.io/badge/Patreon-%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" height="32" /></a>
 
-<br><br>
-
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square)
 ![Лицензия GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f?style=flat-square)
 ![Интерфейс на 15 языках](https://img.shields.io/badge/%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D1%84%D0%B5%D0%B9%D1%81-15%20%D1%8F%D0%B7%D1%8B%D0%BA%D0%BE%D0%B2-F28C28?style=flat-square)
