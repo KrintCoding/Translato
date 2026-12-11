@@ -12,7 +12,7 @@
 
 <a href="../../releases/latest"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_%D0%B4%D0%BB%D1%8F_Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Скачать для Windows" height="40" /></a>
 
-<a href="https://ko-fi.com/krint"><img src="https://img.shields.io/badge/Ko--fi-%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Ko-fi" height="32" /></a> <a href="https://www.patreon.com/cw/Krint"><img src="https://img.shields.io/badge/Patreon-%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" height="32" /></a>
+<a href="https://discord.gg/7udDNmuwYs"><img src="https://img.shields.io/badge/Discord-%D0%A1%D0%BE%D0%BE%D0%B1%D1%89%D0%B5%D1%81%D1%82%D0%B2%D0%BE-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" height="32" /></a> <a href="https://ko-fi.com/krint"><img src="https://img.shields.io/badge/Ko--fi-%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Ko-fi" height="32" /></a> <a href="https://www.patreon.com/cw/Krint"><img src="https://img.shields.io/badge/Patreon-%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" height="32" /></a>
 
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square)
 ![Лицензия GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f?style=flat-square)
@@ -254,6 +254,7 @@ dotnet build src/Translato/Translato.csproj -c Release -p:Platform=x64
 
 ## Ошибки и предложения
 
+- **Хотите быстрый ответ или просто пообщаться?** Заходите на [Discord-сервер Krint Lab](https://discord.gg/7udDNmuwYs). Там есть поддержка, новости и общение на русском, украинском и английском.
 - **Нашли ошибку?** [Создайте issue](https://github.com/KrintCoding/Translato/issues/new/choose) и опишите, что к ней приводит. Форма попросит указать версии Windows и Translato.
 - **Есть идея или вопрос?** Тоже [создайте issue](https://github.com/KrintCoding/Translato/issues/new/choose). Сначала загляните в [вопросы и ответы](#вопросы-и-ответы) и [существующие issue](https://github.com/KrintCoding/Translato/issues).
 - **Нашли уязвимость?** Не пишите о ней публично, сообщите приватно по правилам из [SECURITY.md](SECURITY.md).

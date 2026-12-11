@@ -12,7 +12,7 @@ Text is recognized on your PC. Translation is free out of the box.
 
 <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download_for_Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows" height="40" /></a>
 
-<a href="https://ko-fi.com/krint"><img src="https://img.shields.io/badge/Ko--fi-Support_me-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Ko-fi" height="32" /></a> <a href="https://www.patreon.com/cw/Krint"><img src="https://img.shields.io/badge/Patreon-Support_me-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" height="32" /></a>
+<a href="https://discord.gg/7udDNmuwYs"><img src="https://img.shields.io/badge/Discord-Join_us-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" height="32" /></a> <a href="https://ko-fi.com/krint"><img src="https://img.shields.io/badge/Ko--fi-Support_me-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Ko-fi" height="32" /></a> <a href="https://www.patreon.com/cw/Krint"><img src="https://img.shields.io/badge/Patreon-Support_me-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" height="32" /></a>
 
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square)
 ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f?style=flat-square)
@@ -254,6 +254,7 @@ The first build downloads the recognition models (about 51 MB). Tests, the insta
 
 ## Questions and bugs
 
+- **Want a quick answer or just to chat?** Come to the [Krint Lab Discord server](https://discord.gg/7udDNmuwYs). Support, news and chat in English, Russian and Ukrainian.
 - **Found a bug?** [Open an issue](https://github.com/KrintCoding/Translato/issues/new/choose) and describe the steps that lead to it. The form asks for your Windows and Translato versions.
 - **Have an idea or a question?** [Open an issue](https://github.com/KrintCoding/Translato/issues/new/choose) as well. Before posting, check the [FAQ](#faq) and [existing issues](https://github.com/KrintCoding/Translato/issues).
 - **Found a security problem?** Don't post it publicly. Report it privately as described in [SECURITY.md](SECURITY.md).
