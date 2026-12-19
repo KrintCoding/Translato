@@ -21,7 +21,7 @@ public sealed class MyMemoryTranslator(string email) : ITranslator
     public static bool IsValidEmail(string email) =>
         System.Text.RegularExpressions.Regex.IsMatch(email.Trim(), @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
 
-    private static readonly SemaphoreSlim Parallel = new(4);
+    private static readonly SemaphoreSlim Parallel = new(12);
 
     private async Task<string> RequestAsync(string q, string pair, CancellationToken ct)
     {
@@ -49,10 +49,7 @@ public sealed class MyMemoryTranslator(string email) : ITranslator
 
     private async Task<string> TranslateOneAsync(string text, string pair, CancellationToken ct)
     {
-        var parts = new List<string>();
-        foreach (var chunk in TextLayout.SplitChunks(text))
-            parts.Add(await RequestAsync(chunk, pair, ct));
-        return string.Join(" ", parts);
+        return string.Join(" ", await Task.WhenAll(TextLayout.SplitChunks(text).Select(chunk => RequestAsync(chunk, pair, ct))));
     }
 
     public async Task<string[]> TranslateAsync(IReadOnlyList<string> texts, string source, string target, CancellationToken ct)

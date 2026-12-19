@@ -7,6 +7,23 @@ using Translato.Smoke;
 using Translato.Translation;
 
 Loc.Apply("system");
+if (args.Length == 2 && args[0] == "--read")
+{
+    Console.OutputEncoding = System.Text.Encoding.UTF8;
+    int good = 0, total = 0, read = 0;
+    static string Bare(string s) => s.Replace(" ", "").ToLowerInvariant();
+    foreach (var line in File.ReadAllLines(args[1]).Where(l => l.Contains('|')))
+    {
+        var p = line.Split('|');
+        var got = Romaji.Of(p[0], "ja");
+        total++;
+        if (Bare(got) == Bare(p[1])) read++;
+        if (got == p[1]) good++;
+        else Console.WriteLine($"{p[0]}\n   надо  {p[1]}\n   вышло {got}");
+    }
+    Console.WriteLine($"Прочитано верно {read} из {total}, полностью совпало {good}");
+    return;
+}
 if (args.Contains("--selftest")) Environment.Exit(SelfTest.Run());
 
 if (Array.IndexOf(args, "--preview") is var pv and >= 0)
@@ -17,6 +34,12 @@ if (Array.IndexOf(args, "--preview") is var pv and >= 0)
     var styles = OverlayStyle.Presets.Select(p => (p.Key, p.Style)).ToList();
     styles.Add(("custom-big", new OverlayStyle { FontScale = 1.5, Outline = 3, Bold = true, CornerRadius = 16 }));
     styles.Add(("custom-sharp", new OverlayStyle { CornerRadius = 0, BackOpacity = 1 }));
+    foreach (var (key, st) in styles.ToList())
+    {
+        var both = st.Clone();
+        both.ShowOriginal = true;
+        styles.Add((key + "-original", both));
+    }
     foreach (var (key, st) in styles)
     {
         foreach (var scene in new[] { OverlayWindow.RdrScene, OverlayWindow.LisScene })
@@ -74,6 +97,11 @@ string? Option(string name)
 }
 var style = new OverlayStyle();
 if (Option("--preset") is { } preset) style = OverlayStyle.Presets.First(p => p.Key.EndsWith(preset)).Style;
+var areaText = Option("--area");
+style.OriginalGrouped = args.Contains("--grouped");
+style.ShowOriginal = style.OriginalGrouped || args.Contains("--original");
+style.ShowRomaji = args.Contains("--romaji");
+args = args.Where(a => a is not ("--original" or "--grouped" or "--romaji")).ToArray();
 var targets = (Option("--to") ?? "ru").Split(',', StringSplitOptions.RemoveEmptyEntries);
 var budget = int.TryParse(Option("--budget"), out var bud) ? bud : 30000;
 var cachePath = Option("--cache");
@@ -136,6 +164,26 @@ var src = args.Length > 2 ? args[2] : "en";
 var tgt = args.Length > 3 ? args[3] : "ru";
 if (deepl) real = new Real(cachePath ?? "deepl-cache.json", budget);
 var repeat = int.TryParse(Environment.GetEnvironmentVariable("TRANSLATO_REPEAT"), out var rep) ? Math.Max(1, rep) : 1;
+if (areaText != null && input != null)
+{
+    var v = areaText.Split(',').Select(int.Parse).ToArray();
+    using var full = new Bitmap(input);
+    using var part = full.Clone(new Rectangle(v[0], v[1], v[2], v[3]), System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+    var all = await ocr.RecognizeAsync(part, src, new OcrOptions(true, enhance));
+    var blocks = TextLayout.ToTranslate(all, src, tgt);
+    var texts = blocks.Select(b => b.Text).ToList();
+    var outcome = real != null ? await real.TranslateAsync(texts, src, tgt)
+        : new TranslationOutcome { Texts = texts.Select(t => Fake.Translate(t, src, tgt)).ToArray(), Failed = new bool[blocks.Count] };
+    for (int i = 0; i < blocks.Count; i++) blocks[i].Translation = outcome.Texts[i];
+    TextLayout.Arrange(blocks, all, v[2], v[3], new RectangleF(-v[0], -v[1], full.Width, full.Height));
+    using (var g = Graphics.FromImage(full))
+    {
+        OverlayWindow.RenderLabels(g, blocks, v[0], v[1], style);
+        g.DrawRectangle(Pens.Red, v[0], v[1], v[2], v[3]);
+    }
+    full.Save(output);
+    return;
+}
 using (var image = input != null ? new Bitmap(input) : Scenes.All[0].Draw())
     for (int r = 0; r < repeat; r++)
     {

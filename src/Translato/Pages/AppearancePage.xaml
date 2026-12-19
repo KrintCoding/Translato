@@ -108,6 +108,25 @@
                     IsClosable="True"
                     Visibility="Collapsed" />
 
+                <controls:SettingsCard Description="{l:Tr K=look.original.desc}" Header="{l:Tr K=look.original}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8C1;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        x:Name="OriginalBox"
+                        MinWidth="{StaticResource SettingsControlMinWidth}"
+                        SelectionChanged="Original_Changed">
+                        <ComboBoxItem Content="{l:Tr K=look.original.off}" />
+                        <ComboBoxItem Content="{l:Tr K=look.original.each}" />
+                        <ComboBoxItem Content="{l:Tr K=look.original.group}" />
+                    </ComboBox>
+                </controls:SettingsCard>
+                <controls:SettingsCard Description="{l:Tr K=look.romaji.desc}" Header="{l:Tr K=look.romaji}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D3;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="RomajiToggle" OffContent="{l:Tr K=common.off}" OnContent="{l:Tr K=common.on}" Toggled="Style_Toggle_Changed" />
+                </controls:SettingsCard>
                 <controls:SettingsExpander
                     x:Name="StyleExpander"
                     Description="{l:Tr K=set.style.details.desc}"

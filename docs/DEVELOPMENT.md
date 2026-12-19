@@ -53,6 +53,10 @@ Options for `--suite` and image mode:
 | `--auto` | Detects the source language automatically. |
 | `--windows-ocr` | Uses Windows OCR instead of the built-in recognition. |
 | `--plain` | Turns off image enhancement for Windows OCR. |
+| `--original` | Draws the original text below the translation. |
+| `--grouped` | Same, with the source text collected at the bottom. |
+| `--romaji` | Adds the reading in Latin letters under Japanese text. |
+| `--area x,y,w,h` | Recognizes only this part of the image, like a small selection on the screen. |
 | `--preset <name>` | Uses another translation style, for example `light`. |
 
 The **Build** workflow (`.github/workflows/build.yml`) runs on every push to `main` and every pull request. It builds the app, runs `--selftest` and runs the suite with `--fake`, then uploads the images as the `smoke-suite` artifact.

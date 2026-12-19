@@ -250,14 +250,18 @@ public sealed class LiveArea : IDisposable
                 {
                     blocks[i].Translation = outcome.Texts[i];
                     blocks[i].Failed = outcome.Failed[i];
+                    blocks[i].Lang = src;
                 }
+                if (s.Overlay.ShowRomaji) await Task.Run(() => blocks.ForEach(b => _ = b.Reading), ct);
+                if (_disposed || version != _version) return;
                 if (outcome.Error != null) Failed?.Invoke(outcome.Error);
                 if (outcome.Failed.All(f => f))
                 {
                     _shownSig = null;
                     _retryAfter = DateTime.UtcNow.AddSeconds(8);
                 }
-                TextLayout.Arrange(blocks, result, Area.Width, Area.Height);
+                TextLayout.Arrange(blocks, result, Area.Width, Area.Height,
+                    new System.Drawing.RectangleF(Monitor.Left - Area.Left, Monitor.Top - Area.Top, Monitor.Width, Monitor.Height));
             }
             _blocks = blocks;
             Render();
@@ -318,6 +322,7 @@ public sealed class LiveArea : IDisposable
             X0 = x0, X1 = x0 + width, Y0 = 0, Y1 = 1,
             LineHeight = fh, FontHeight = fh, RoomRight = width, RoomLeft = width, RoomDown = 100_000,
             Failed = ordered.All(b => b.Failed),
+            Under = style.ShowRomaji ? string.Join("\n", ordered.Select(b => b.Reading).Where(r => r.Length > 0)) : "",
         };
 
         RectangleF size;

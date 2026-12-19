@@ -68,7 +68,101 @@ public static class Scenes
         new("46-ru-dialog", "ru", T(RuDialog)),
         new("47-de-settings", "de", T(DeSettings)),
         new("48-fr-article", "fr", T(FrArticle)),
+        new("49-web-table", "en", T(WebTable)),
+        new("50-names-prose", "en", T(NamesProse)),
+        new("51-headlines", "en", T(Headlines)),
     ];
+
+    private static float Wrapped(Graphics g, string text, Font f, Color c, float x, float y, float width, float pitch)
+    {
+        var line = "";
+        void Flush()
+        {
+            Text(g, line, f, c, x, y);
+            y += pitch;
+        }
+        foreach (var word in text.Split(' '))
+        {
+            var next = (line + " " + word).Trim();
+            if (line.Length > 0 && g.MeasureString(next, f).Width > width)
+            {
+                Flush();
+                line = word;
+            }
+            else line = next;
+        }
+        Flush();
+        return y;
+    }
+
+    private static Bitmap WebTable()
+    {
+        var (bmp, g) = Canvas(1000, 520, Color.FromArgb(33, 38, 45), Color.FromArgb(33, 38, 45));
+        using (g)
+        {
+            using var font = F(16);
+            using var pen = new Pen(Color.FromArgb(70, 78, 88));
+            var ink = Color.FromArgb(209, 215, 224);
+            string[][] rows =
+            [
+                ["Plan", "Who it is for", "Support"],
+                ["Starter", "One person who wants to try the service", "Community forum"],
+                ["Studio, Agency, School, Museum, Library", "Small teams that share projects. Up to ten people.", "Email on working days"],
+                ["Business", "Optional", "Phone and email, answer within one working day"],
+                ["Custom", "Not limited", "Depends on the contract"],
+            ];
+            float[] xs = [40, 320, 640, 930];
+            float y = 30;
+            foreach (var row in rows)
+            {
+                float end = y;
+                for (int c = 0; c < 3; c++) end = Math.Max(end, Wrapped(g, row[c], font, ink, xs[c] + 10, y + 7, xs[c + 1] - xs[c] - 30, 24));
+                for (int c = 0; c < 3; c++) g.DrawRectangle(pen, xs[c], y, xs[c + 1] - xs[c], end + 9 - y);
+                y = end + 9;
+            }
+        }
+        return bmp;
+    }
+
+    private static Bitmap NamesProse()
+    {
+        var (bmp, g) = Canvas(900, 560, Color.FromArgb(24, 26, 30), Color.FromArgb(24, 26, 30));
+        using (g)
+        {
+            using var font = F(17);
+            var ink = Color.FromArgb(220, 224, 230);
+            float y = Wrapped(g, "The expedition left Bristol in March and reached Lisbon three weeks later, where Captain Edward Hale met Maria Santos " +
+                "and the crew of the Morning Star. From there they sailed to Madeira, Tenerife and Cape Verde, then across the Atlantic to " +
+                "Recife. Doctor Hale kept a diary in English and Portuguese, and most of what we know about the voyage comes from it.", font, ink, 40, 30, 640, 27);
+            y = Wrapped(g, "Nobody expected the winter to be so long. Snow covered the harbour, our men were weak, and even the Royal Society in " +
+                "London stopped sending letters.", font, ink, 40, y + 22, 640, 27);
+            Wrapped(g, "In May the ships returned. Edward Hale sold the Morning Star, moved to Bath and never went to sea again, although " +
+                "Maria Santos asked him to join her twice.", font, ink, 40, y + 22, 420, 27);
+        }
+        return bmp;
+    }
+
+    private static Bitmap Headlines()
+    {
+        var (bmp, g) = Canvas(800, 420, Color.FromArgb(250, 250, 250), Color.FromArgb(250, 250, 250));
+        using (g)
+        {
+            using var font = F(17);
+            string[] items =
+            [
+                "New bridge opens after four years of work", "City council votes on the school budget", "Local team wins the final in extra time",
+                "Why the old market is closing this winter", "Five quiet places to read in the centre", "Museum shows maps from the last century",
+                "Trains will run every ten minutes from May",
+            ];
+            float y = 30;
+            foreach (var item in items)
+            {
+                Text(g, item, font, Color.FromArgb(20, 60, 140), 40, y);
+                y += 34;
+            }
+        }
+        return bmp;
+    }
 
     private static (Bitmap, Graphics) Canvas(int w, int h, Color top, Color bottom)
     {

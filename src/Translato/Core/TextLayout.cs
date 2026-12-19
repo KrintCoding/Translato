@@ -15,11 +15,24 @@ public sealed class TextBlock
     public double FontHeight;
     public TextAlign Align = TextAlign.Left;
     public double RoomRight, RoomLeft, RoomDown;
+    public IReadOnlyList<TextBlock> Untranslated = [];
 
     public System.Drawing.Color? SampledBack, SampledFore;
 
     public string Translation = "";
     public bool Failed;
+    public string? Lang, Under;
+
+    private string? _reading;
+    public string Reading => _reading ??= Romaji.Of(Text, Lang);
+
+    public string Source(OverlayStyle style)
+    {
+        if (Under != null) return Under;
+        var reading = style.ShowRomaji ? Reading : "";
+        if (!style.ShowOriginal) return reading;
+        return reading.Length > 0 ? Text.Trim() + "\n" + reading : Text.Trim();
+    }
 
     public double Width => X1 - X0;
     public double Height => Y1 - Y0;
@@ -65,6 +78,8 @@ public static partial class TextLayout
             if (words.Count == 0) continue;
             var sorted = words.OrderBy(w => w.X0).ToList();
             double lineH = sorted.Max(w => w.Y1 - w.Y0);
+            if (sorted[0].Text is "O" or "Q" && sorted.Count is >= 2 and <= 4 && char.IsUpper(sorted[1].Text[0]) &&
+                sorted[1].X0 - sorted[0].X1 is var space && space >= 0.5 * lineH && space <= 1.1 * lineH) sorted.RemoveAt(0);
             Line? cur = null;
             var sb = new StringBuilder();
             foreach (var w in sorted)
@@ -104,20 +119,22 @@ public static partial class TextLayout
     [GeneratedRegex(@"[.!?…:;。！？]['""»”’)\]]*$")]
     private static partial Regex SentenceEnd();
 
-    private static bool ContinuesParagraph(Group g, Line ln, bool noSpaces)
+    private static bool ContinuesParagraph(Group g, Line ln, bool noSpaces, List<Line> lines)
     {
         var last = g.Last;
         double gap = ln.Y0 - last.Y1;
-        if (ln.Y0 - last.Y0 < 0.5 * g.H || gap > 0.8 * g.H) return false;
-        double ratio = ln.H / Math.Max(1.0, g.H);
-        if (ratio < 0.7 || ratio > 1.4) return false;
+        bool prose = !noSpaces && Words(last.Text) >= 4;
+        double em = prose ? Math.Max(g.H, Math.Min(Median(g.Ests), 1.35 * g.H)) : g.H;
+        if (ln.Y0 - last.Y0 < 0.5 * g.H || gap > 0.8 * em) return false;
+        double ratio = ln.H / Math.Max(1.0, g.H), estRatio = ln.Est / Math.Max(1.0, Median(g.Ests));
+        if (ratio is < 0.7 or > 1.4 && !(prose && estRatio <= 1.33 && estRatio >= (StartsLower(ln.Text) ? 0.6 : 0.75))) return false;
         bool leftAligned = Math.Abs(ln.X0 - last.X0) <= 1.5 * g.H;
         bool centered = Math.Abs((ln.X0 + ln.X1) / 2 - (last.X0 + last.X1) / 2) <= 1.5 * g.H;
         if (!leftAligned && !centered) return false;
 
         if (ItemStart().IsMatch(ln.Text)) return false;
 
-        bool longEnough = noSpaces ? last.Text.Length >= 8 : last.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 4;
+        bool longEnough = noSpaces ? last.Text.Length >= 8 : prose;
         if (!longEnough && !noSpaces && !(StartsLower(ln.Text) || BothCaps(last.Text, ln.Text) && !SentenceEnd().IsMatch(last.Text.TrimEnd()))) return false;
         if (!longEnough && noSpaces) return false;
 
@@ -134,15 +151,21 @@ public static partial class TextLayout
             var firstWord = first.Split(' ', 2)[0];
             bool capital = first.Length > 0 && char.IsUpper(first[0]) && firstWord != "I" && !firstWord.StartsWith("I'") && !BothCaps(lastText, first);
             bool lastOpen = lastText.Length > 0 && (lastText[^1] is ',' or '-' or '–' or '—' or '(' || char.IsLower(lastText[^1]) && EndsWithJoiner(lastText));
-            if (capital && !lastEndsSentence && !lastOpen) return false;
-
             double charW = ln.W / Math.Max(1, ln.Text.Length);
             double firstWordW = firstWord.Length * charW;
+            if (capital && !lastEndsSentence && !lastOpen)
+            {
+                bool running = last.Text.Contains(", ") || g.Texts.Count > 1 || last.Text.Length >= 45;
+                double edge = lines.Where(o => Math.Abs(o.X0 - ln.X0) <= 1.5 * g.H && o.H / g.H is >= 0.7 and <= 1.4).Select(o => o.X1).Append(last.X1).Max();
+                if (!prose || !running || last.X1 + charW + firstWordW < edge - charW) return false;
+            }
             double paraRight = Math.Max(g.X1, ln.X1);
             if (last.X1 + charW + firstWordW < paraRight - charW) return false;
         }
         return true;
     }
+
+    private static int Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
 
     private static bool StartsLower(string text)
     {
@@ -169,7 +192,7 @@ public static partial class TextLayout
         var groups = new List<Group>();
         foreach (var ln in lines)
         {
-            var g = groups.FirstOrDefault(g => ContinuesParagraph(g, ln, noSpaces));
+            var g = groups.FirstOrDefault(g => ContinuesParagraph(g, ln, noSpaces, lines));
             if (g != null)
             {
                 g.Texts.Add(ln.Text);
@@ -286,8 +309,11 @@ public static partial class TextLayout
         return LanguageDetector.ScriptOf(sourceLang) == targetScript || LanguageDetector.MainScript(text) != targetScript;
     }
 
-    public static void Arrange(List<TextBlock> blocks, IReadOnlyList<TextBlock> obstacles, double areaW, double areaH)
+    public static void Arrange(List<TextBlock> blocks, IReadOnlyList<TextBlock> obstacles, double areaW, double areaH,
+        System.Drawing.RectangleF? around = null)
     {
+        var bounds = around ?? new System.Drawing.RectangleF(0, 0, (float)areaW, (float)areaH);
+        double minX = Math.Max(bounds.Left, -0.3 * areaW), maxX = Math.Min(bounds.Right, 1.3 * areaW), maxY = bounds.Bottom;
         static bool SameRow(TextBlock a, TextBlock b) =>
             Math.Min(a.Y1, b.Y1) - Math.Max(a.Y0, b.Y0) > 0.4 * Math.Min(a.LineHeight, b.LineHeight);
 
@@ -320,21 +346,23 @@ public static partial class TextLayout
         static bool GrowsLeft(TextBlock o) => o.Align != TextAlign.Left;
         static bool GrowsRight(TextBlock o) => o.Align != TextAlign.Right;
 
+        var untranslated = obstacles.Except(blocks).ToList();
         foreach (var b in blocks)
         {
+            b.Untranslated = untranslated;
             var others = obstacles.Where(o => !ReferenceEquals(o, b)).ToList();
 
             b.RoomRight = others.Where(o => o.X0 >= b.X1 - 2 && Near(o, b))
                 .Select(o => !SameRow(o, b) ? o.X0
                     : GrowsRight(b) && blocks.Contains(o) && GrowsLeft(o) ? Math.Max(b.X1 + 8, (b.X1 + o.X0) / 2 + 6 - Grow(b)) : o.X0)
-                .DefaultIfEmpty(areaW).Min() - b.X0 - 8;
+                .DefaultIfEmpty(maxX).Min() - b.X0 - 8;
             b.RoomLeft = b.X1 - others.Where(o => o.X1 <= b.X0 + 2 && Near(o, b))
                 .Select(o => !SameRow(o, b) ? o.X1
                     : GrowsLeft(b) && blocks.Contains(o) && GrowsRight(o) ? Math.Min(b.X0 - 8, (o.X1 + b.X0) / 2 - 6 + Grow(b)) : o.X1)
-                .DefaultIfEmpty(0).Max() - 8;
+                .DefaultIfEmpty(minX).Max() - 8;
             double spanX0 = b.X1 - b.RoomLeft, spanX1 = b.X0 + b.RoomRight;
             b.RoomDown = others.Where(o => o.Y0 >= b.Y1 - 2 && Math.Min(o.X1, spanX1) - Math.Max(o.X0, spanX0) > 0)
-                .Select(o => o.Y0).DefaultIfEmpty(areaH).Min() - b.Y0 - 4;
+                .Select(o => o.Y0).DefaultIfEmpty(maxY).Min() - b.Y0 - 4;
         }
 
         var sizes = blocks.Select(b => b.FontHeight > 0 ? b.FontHeight : b.LineHeight).ToArray();

@@ -102,21 +102,25 @@ public sealed class WindowsOcr
         return shot;
     }
 
+    private static IntPtr _readable;
+
     public static Bitmap CaptureUnderOverlay(RECT area)
     {
         if (!Win32.ShowInCapture) return Capture(area);
         var target = Win32.ForeignWindowAt(area.Left + area.Width / 2, area.Top + area.Height / 2);
         if (target == IntPtr.Zero || !Win32.GetWindowRect(target, out var wr) || wr.Width <= 0 || wr.Height <= 0 ||
             area.Left < wr.Left || area.Top < wr.Top || area.Right > wr.Right || area.Bottom > wr.Bottom)
-            return Capture(area);
+            return Win32.WithoutOverlays(() => Capture(area));
         var shot = WindowCapture.TryCapture(target, area);
-        if (shot == null) return Capture(area);
-        if (IsBlank(shot))
+        if (shot == null) return Win32.WithoutOverlays(() => Capture(area));
+        if (!IsBlank(shot))
         {
-            shot.Dispose();
-            return Capture(area);
+            _readable = target;
+            return shot;
         }
-        return shot;
+        if (_readable == target) return shot;
+        shot.Dispose();
+        return Win32.WithoutOverlays(() => Capture(area));
     }
 
     private static bool IsBlank(Bitmap bmp)

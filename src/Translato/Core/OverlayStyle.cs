@@ -17,6 +17,9 @@ public sealed class OverlayStyle
     public double CornerRadius { get; set; } = 8;
     public bool Border { get; set; }
     public bool MatchColors { get; set; }
+    public bool ShowOriginal { get; set; }
+    public bool OriginalGrouped { get; set; }
+    public bool ShowRomaji { get; set; }
 
     public OverlayStyle Clone() => (OverlayStyle)MemberwiseClone();
 

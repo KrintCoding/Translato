@@ -17,6 +17,7 @@
     <Compile Include="..\..\src\Translato\Core\OverlayStyle.cs" Link="Linked\OverlayStyle.cs" />
     <Content Include="..\..\src\Translato\Strings\*.json" Link="Strings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\src\Translato\Core\TextLayout.cs" Link="Linked\TextLayout.cs" />
+    <Compile Include="..\..\src\Translato\Core\Romaji.cs" Link="Linked\Romaji.cs" />
     <Compile Include="..\..\src\Translato\Core\Log.cs" Link="Linked\Log.cs" />
     <Compile Include="..\..\src\Translato\Core\Memory.cs" Link="Linked\Memory.cs" />
     <Compile Include="..\..\src\Translato\Core\Edition.cs" Link="Linked\Edition.cs" />
@@ -38,5 +39,6 @@
   <ItemGroup>
     <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
     <PackageReference Include="RapidOcrNet" Version="4.2.0" />
+    <PackageReference Include="MeCab.DotNet" Version="1.2.0" />
   </ItemGroup>
 </Project>

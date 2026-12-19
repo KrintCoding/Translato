@@ -158,6 +158,8 @@ public sealed partial class AppearancePage : Page
         OutlineSlider.Value = st.Outline;
         CornerSlider.Value = st.CornerRadius;
         ShadowToggle.IsOn = st.Shadow;
+        OriginalBox.SelectedIndex = !st.ShowOriginal ? 0 : st.OriginalGrouped ? 2 : 1;
+        RomajiToggle.IsOn = st.ShowRomaji;
         UpdateSwatch(_textColor.Swatch, st.TextColor);
         UpdateSwatch(_backColor.Swatch, st.BackColor);
         UpdateSwatch(_outlineColor.Swatch, st.OutlineColor);
@@ -190,6 +192,14 @@ public sealed partial class AppearancePage : Page
         AppController.Instance.RefreshLiveAreas();
     }
 
+    private void Original_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || OriginalBox.SelectedIndex < 0) return;
+        Cur.ShowOriginal = OriginalBox.SelectedIndex > 0;
+        if (Cur.ShowOriginal) Cur.OriginalGrouped = OriginalBox.SelectedIndex == 2;
+        StyleChanged();
+    }
+
     private void Preset_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
@@ -201,9 +211,13 @@ public sealed partial class AppearancePage : Page
         if (PresetBox.SelectedItem is not PresetItem { Style: { } preset }) return;
         var scale = Cur.FontScale;
         var font = Cur.FontFamily;
+        var (original, grouped, romaji) = (Cur.ShowOriginal, Cur.OriginalGrouped, Cur.ShowRomaji);
         SettingsStore.Current.Overlay = preset.Clone();
         SettingsStore.Current.Overlay.FontScale = scale;
         SettingsStore.Current.Overlay.FontFamily = font;
+        SettingsStore.Current.Overlay.ShowOriginal = original;
+        SettingsStore.Current.Overlay.OriginalGrouped = grouped;
+        SettingsStore.Current.Overlay.ShowRomaji = romaji;
         SettingsStore.Save();
         LoadStyle();
         AppController.Instance.RefreshLiveAreas();
@@ -211,7 +225,7 @@ public sealed partial class AppearancePage : Page
 
     private void ResetStyle_Click(object sender, RoutedEventArgs e)
     {
-        SettingsStore.Current.Overlay = new OverlayStyle();
+        SettingsStore.Current.Overlay = new OverlayStyle { ShowOriginal = Cur.ShowOriginal, OriginalGrouped = Cur.OriginalGrouped, ShowRomaji = Cur.ShowRomaji };
         SettingsStore.Save();
         LoadStyle();
         AppController.Instance.RefreshLiveAreas();
@@ -231,6 +245,7 @@ public sealed partial class AppearancePage : Page
     {
         if (_loading) return;
         if (ReferenceEquals(sender, BoldToggle)) Cur.Bold = BoldToggle.IsOn;
+        else if (ReferenceEquals(sender, RomajiToggle)) Cur.ShowRomaji = RomajiToggle.IsOn;
         else if (ReferenceEquals(sender, ShadowToggle)) Cur.Shadow = ShadowToggle.IsOn;
         StyleChanged();
     }

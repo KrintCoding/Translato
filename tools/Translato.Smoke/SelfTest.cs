@@ -121,6 +121,14 @@ internal static class SelfTest
             }
         }
 
+        foreach (var (text, want) in new[]
+                 {
+                     ("今日は天気がいいですね。", "Kyō wa tenki ga ii desu ne."), ("一人で大丈夫？", "Hitori de daijōbu?"), ("三日前から何も食べていない。", "Mikka mae kara nani mo tabete inai."),
+                     ("もう食べちゃったよ。", "Mō tabechatta yo."), ("田中さんはどこにいますか？", "Tanaka-san wa doko ni imasu ka?"), ("敵は六本の剣を持つ！", "Teki wa roppon no ken o motsu!"),
+                 })
+            Check($"Ромадзи: {text}", Romaji.Of(text) == want, Romaji.Of(text));
+        Check("Ромадзи только для японского", Romaji.Of("Hello world") == "" && Romaji.Of("装备详情", "zh") == "");
+
         Console.WriteLine(_failed == 0 ? "Все проверки пройдены" : $"Не прошло: {_failed}");
         return _failed == 0 ? 0 : 1;
     }

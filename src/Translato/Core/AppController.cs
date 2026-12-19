@@ -400,10 +400,14 @@ public sealed class AppController
             {
                 blocks[i].Translation = outcome.Texts[i];
                 blocks[i].Failed = outcome.Failed[i];
+                blocks[i].Lang = src;
             }
+            if (Settings.Overlay.ShowRomaji) await Task.Run(() => blocks.ForEach(b => _ = b.Reading), ct);
+            if (gen != _gen) return;
 
-            TextLayout.Arrange(blocks, all, a.Width, a.Height);
-            _overlay.Show(Native.Win32.MonitorOf(a), a, blocks, clickThrough: auto, Settings.Overlay);
+            var monitor = Native.Win32.MonitorOf(a);
+            TextLayout.Arrange(blocks, all, a.Width, a.Height, new System.Drawing.RectangleF(monitor.Left - a.Left, monitor.Top - a.Top, monitor.Width, monitor.Height));
+            _overlay.Show(monitor, a, blocks, clickThrough: auto, Settings.Overlay);
 
             var total = sw.Elapsed.TotalSeconds;
             if (outcome.Error != null)

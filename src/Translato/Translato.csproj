@@ -48,6 +48,7 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
     <PackageReference Include="RapidOcrNet" Version="4.2.0" />
+    <PackageReference Include="MeCab.DotNet" Version="1.2.0" />
   </ItemGroup>
 
   <Target Name="EnsureOcrModels" BeforeTargets="BeforeBuild" Condition="!Exists('$(MSBuildProjectDirectory)\OcrModels\PP-OCRv6_rec_small.onnx') or !Exists('$(MSBuildProjectDirectory)\OcrModels\korean_PP-OCRv5_rec_mobile.onnx')">
@@ -68,6 +69,8 @@
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\LICENSE" DestinationFiles="$(PublishDir)LICENSE.txt" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\THIRD-PARTY-NOTICES.md" DestinationFolder="$(PublishDir)" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\licenses\Apache-2.0.txt" DestinationFiles="$(_Lic)Apache-2.0 (RapidOcrNet, PaddleOCR models).txt" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\licenses\LGPL-2.1.txt" DestinationFiles="$(_Lic)MeCab.DotNet - LGPL-2.1.txt" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\licenses\IPADIC.txt" DestinationFiles="$(_Lic)IPADIC - COPYING.txt" />
     <Copy SourceFiles="$(_Pkgs)microsoft.ml.onnxruntime\1.29.0\LICENSE" DestinationFiles="$(_Lic)ONNX Runtime - LICENSE.txt" />
     <Copy SourceFiles="$(_Pkgs)microsoft.ml.onnxruntime\1.29.0\ThirdPartyNotices.txt" DestinationFiles="$(_Lic)ONNX Runtime - ThirdPartyNotices.txt" />
     <Copy SourceFiles="$(_Pkgs)skiasharp\3.119.1\LICENSE.txt" DestinationFiles="$(_Lic)SkiaSharp - LICENSE.txt" />

@@ -343,5 +343,25 @@ public static class Win32
         }
     }
 
+    [DllImport("dwmapi.dll")] private static extern int DwmFlush();
+
+    public static T WithoutOverlays<T>(Func<T> capture)
+    {
+        lock (OverlayWindows)
+        {
+            foreach (var h in OverlayWindows) ExcludeFromCapture(h);
+            try
+            {
+                DwmFlush();
+                DwmFlush();
+                return capture();
+            }
+            finally
+            {
+                foreach (var h in OverlayWindows) ExcludeFromCapture(h, !ShowInCapture);
+            }
+        }
+    }
+
     public static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 }
