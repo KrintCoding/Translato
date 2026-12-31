@@ -16,8 +16,9 @@ public sealed partial class MainWindow
         AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized } &&
         !VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Any(p => p.Child is ContentDialog);
 
-    public async void OfferUpdate()
+    public async void OfferUpdate(bool again = false)
     {
+        if (again) _offeredVersion = null;
         if (!CanShowDialog) return;
         if (Updates.JustUpdated)
         {

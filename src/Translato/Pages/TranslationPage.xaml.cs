@@ -229,7 +229,7 @@ public sealed partial class TranslationPage : Page
                 }
             }
         });
-        AppController.Instance.ProviderChanged();
+        if (value != before) AppController.Instance.ProviderChanged();
         if (ReferenceEquals(box, EmailBox)) UpdateEmailState();
         bool valid = !ReferenceEquals(box, EmailBox) || MyMemoryTranslator.IsValidEmail(value);
         if (value != before && value.Length > 0 && valid && _savedMarks.TryGetValue(box, out var mark)) FlashSaved(mark);

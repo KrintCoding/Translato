@@ -62,7 +62,7 @@ MyMemory works for free with no sign-up. Add a key for DeepL, Microsoft, Google,
 <td valign="top">
 
 ### Keeps the original layout
-Columns, menus, tables and lists stay apart. The translation matches the size and colors of the original. Pick a translucent, subtitle or light style, or set the font, colors, outline and shadow yourself.
+Columns, menus, tables and lists stay apart. The translation matches the size of the original. Pick a translucent, subtitle or light style, or set the font, colors, outline and shadow yourself.
 
 </td>
 <td valign="top">
@@ -125,9 +125,10 @@ The source language is detected automatically. The target language and the trans
 | Select and translate | <kbd>F8</kbd> |
 | Pin area | <kbd>Shift</kbd>+<kbd>F8</kbd> |
 | Cancel selection | <kbd>Esc</kbd> or right-click |
-| Hide translation | Click anywhere. The click isn't passed to the app below. |
+| Copy translation | <kbd>Ctrl</kbd>+<kbd>C</kbd> while it is on the screen |
+| Hide translation | <kbd>Esc</kbd> or click anywhere. The click isn't passed to the app below. |
 
-You can change the shortcuts on the **Shortcuts** page and use a key, a key combination, mouse button 4 or 5, or the middle mouse button. The tray menu can also translate the full screen and remove all pinned areas. Hover a pinned area to resize, move, pause or close it.
+You can change the shortcuts, except <kbd>Ctrl</kbd>+<kbd>C</kbd>, on the **Shortcuts** page and use a key, a key combination, mouse button 4 or 5, or the middle mouse button. The tray menu can also translate the full screen and remove all pinned areas. Hover a pinned area to resize, move, pause or close it.
 
 ## How it works
 
@@ -174,7 +175,7 @@ Free tiers are set by each service and can change.
 
 **Fallback translation.** If a cloud service fails or runs out of quota, MyMemory translates the text instead. Turn this off on the **Translation** page under **Fallback translation**. LibreTranslate, Ollama and custom servers never fall back, so their text doesn't leave the server you chose.
 
-Translato follows MyMemory's [terms of use](https://mymemory.translated.net/terms-and-conditions): one paragraph per request, at most 4 requests at a time, repeated text from the cache, and no attempts to get around the limits.
+Translato follows MyMemory's [terms of use](https://mymemory.translated.net/terms-and-conditions): one paragraph per request, at most 12 requests at a time, repeated text from the cache, and no attempts to get around the limits.
 
 ## Privacy
 
@@ -190,7 +191,7 @@ Translato follows MyMemory's [terms of use](https://mymemory.translated.net/term
 
 ### Updates
 
-The installed version asks GitHub (api.github.com) for the latest release 20 seconds after it starts and then every 12 hours. The portable version never checks.
+The installed version asks GitHub (api.github.com) for the latest release 2 seconds after it starts (20 seconds if it starts in the tray) and then every 12 hours. The portable version never checks.
 
 - With **Update automatically** on (default), Translato downloads the new installer, checks its SHA-256 checksum against the one GitHub publishes for the file and installs it the next time Translato starts. An update without a checksum is skipped.
 - With it off, the new version only shows up in **Settings → About**, where you can install it.
@@ -233,7 +234,7 @@ The built-in recognition does. Translation needs a service: use Ollama on your P
 <details>
 <summary><b>Will the translation show up in my screenshots or stream?</b></summary>
 
-Not by default: translation windows are excluded from screen capture. To show them in recordings and streams (OBS, NVIDIA, Discord), turn on **Settings → Show translation in screen recordings**. To hide the main window from capture, turn on **Settings → Hide window from screen capture**.
+Not by default: translation windows are excluded from screen capture. To show them in recordings and streams (OBS, NVIDIA, Discord), turn on **Settings → Show translation in screen recordings**.
 </details>
 
 <details>

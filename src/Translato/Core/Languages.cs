@@ -53,6 +53,15 @@ public static class Languages
     public static Language Get(string code) =>
         IsAuto(code) ? Auto : All.FirstOrDefault(l => string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase)) ?? All[0];
 
+    public static string ForCulture(string culture)
+    {
+        var primary = Primary(culture);
+        if (primary == "zh")
+            return new[] { "Hant", "TW", "HK", "MO" }.Any(p => culture.Contains(p, StringComparison.OrdinalIgnoreCase)) ? "zh-TW" : "zh-CN";
+        if (primary is "no" or "nn") primary = "nb";
+        return All.Any(l => l.Code == primary) ? primary : "en";
+    }
+
     public static string Primary(string code) => code.Split('-')[0].ToLowerInvariant();
 
     public static bool NoSpaces(string code) => Primary(code) is "zh" or "ja" or "th";

@@ -118,6 +118,6 @@ public static partial class Secrets
         return text;
     }
 
-    [GeneratedRegex(@"((?:key|api_key|apikey|token|Authorization|x-api-key|Bearer|DeepL-Auth-Key|Api-Key)[=:\s""]+)[A-Za-z0-9_\-:.+/=]{8,}", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"((?:key|api_key|apikey|token|Authorization|x-api-key|Bearer|DeepL-Auth-Key|Api-Key)[=:\s""]+)(?:(?=[A-Za-z_\-:.+/=]*[0-9])[A-Za-z0-9_\-:.+/=]{8,}|[A-Za-z0-9_\-:.+/=]{20,})", RegexOptions.IgnoreCase)]
     private static partial Regex AuthPattern();
 }

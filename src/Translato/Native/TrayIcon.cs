@@ -12,10 +12,13 @@ public sealed class TrayIcon : NativeWindow
 
     public static readonly uint ShowInstanceMessage = RegisterWindowMessageW("Translato.ShowMainWindow");
     private readonly uint _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
+    private const uint NIN_BALLOONUSERCLICK = 0x405;
     private readonly IntPtr _icon;
+    private Action? _balloonClicked;
 
     public event Action? OpenRequested;
     public event Action? MenuRequested;
+    public event Action? DisplaysChanged;
 
     public TrayIcon(string iconPath)
     {
@@ -53,8 +56,9 @@ public sealed class TrayIcon : NativeWindow
         Shell_NotifyIconW(NIM_MODIFY, ref d);
     }
 
-    public void ShowBalloon(string title, string text)
+    public void ShowBalloon(string title, string text, Action clicked)
     {
+        _balloonClicked = clicked;
         var d = Data();
         d.uFlags |= 0x10;
         d.szInfoTitle = title;
@@ -77,6 +81,10 @@ public sealed class TrayIcon : NativeWindow
             {
                 MenuRequested?.Invoke();
             }
+            else if (evt == NIN_BALLOONUSERCLICK)
+            {
+                _balloonClicked?.Invoke();
+            }
             return IntPtr.Zero;
         }
         if (msg == _taskbarCreated)
@@ -89,6 +97,7 @@ public sealed class TrayIcon : NativeWindow
             OpenRequested?.Invoke();
             return IntPtr.Zero;
         }
+        if (msg is WM_DISPLAYCHANGE or WM_DPICHANGED or WM_SETTINGCHANGE) DisplaysChanged?.Invoke();
         return base.WndProc(msg, w, l);
     }
 

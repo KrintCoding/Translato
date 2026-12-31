@@ -8,6 +8,7 @@ namespace Translato.Core;
 
 public sealed class LiveArea : IDisposable
 {
+    private readonly DispatcherQueue _dq;
     private readonly DispatcherQueueTimer _timer;
     private readonly OverlayWindow _overlay = new();
     private readonly LiveFrame _frame = new();
@@ -15,21 +16,29 @@ public sealed class LiveArea : IDisposable
     private readonly ScreenOcr _ocr = new();
     private readonly TranslationService _translator;
     private readonly CancellationTokenSource _cts = new();
+    private CancellationTokenSource? _run;
     private float _scale;
 
     private bool _busy, _disposed, _hovered, _adjusting;
     private int _version;
     private RECT _moveFrom;
-    private long _lastFingerprint, _ocrFingerprint;
+    private long _lastFingerprint, _coarseAtOcr;
+    private readonly HashSet<long> _knownPrints = new();
+    private const int MaxKnownPrints = 64;
+    private string? _lastNotice;
+    private DateTime _nextNotice;
     private DateTime _lastOcrAt;
-    private static readonly TimeSpan OcrGap = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan OcrGap = TimeSpan.FromMilliseconds(300), SmallChangeGap = TimeSpan.FromSeconds(1);
     private DateTime _retryAfter;
+    private DateTime? _retryLinesAt;
+    private int _lineRetries, _quotaRetries;
     private DateTime _hoverLeftAt;
     private string? _lastRawSig, _shownSig;
     private List<TextBlock> _blocks = [];
     private RectangleF _panelRect;
     private readonly LineHistory _history = new();
 
+    public PinnedArea Home { get; private set; }
     public RECT Area { get; private set; }
     public RECT Monitor { get; private set; }
     public bool Paused { get; private set; }
@@ -38,15 +47,18 @@ public sealed class LiveArea : IDisposable
 
     public event Action<LiveArea>? Closed;
     public event Action? Changed;
-    public event Action<string>? Failed;
+    public event Action<LiveArea, string, bool>? Failed;
 
-    public LiveArea(DispatcherQueue dq, RECT area, TranslationService translator, bool? panel = null)
+    public LiveArea(DispatcherQueue dq, RECT area, TranslationService translator, PinnedArea? home = null)
     {
+        _dq = dq;
         Area = area;
         Monitor = Win32.MonitorOf(area);
         _scale = Win32.DpiOfMonitor(area) / 96f;
         _translator = translator;
-        PanelMode = panel ?? SettingsStore.Current.LiveDisplay == "panel";
+        PanelMode = home?.Panel ?? SettingsStore.Current.LiveDisplay == "panel";
+        Paused = home?.Paused ?? false;
+        Home = home is { ScreenWidth: > 0 } ? home : Displays.Describe(area, Monitor, PanelMode, Displays.All());
 
         _toolbar.Clicked += OnToolbar;
         _toolbar.Moving += (dx, dy) =>
@@ -125,7 +137,8 @@ public sealed class LiveArea : IDisposable
                 Paused = !Paused;
                 if (!Paused)
                 {
-                    _lastFingerprint = _ocrFingerprint = 0;
+                    _lastFingerprint = 0;
+                    _knownPrints.Clear();
                     _lastRawSig = null;
                 }
                 break;
@@ -134,6 +147,7 @@ public sealed class LiveArea : IDisposable
                 break;
             case LiveToolbar.Button.Panel:
                 PanelMode = !PanelMode;
+                Home.Panel = PanelMode;
                 SettingsStore.Update(s => s.LiveDisplay = PanelMode ? "panel" : "overlay");
                 Changed?.Invoke();
                 break;
@@ -171,20 +185,67 @@ public sealed class LiveArea : IDisposable
         var mon = Win32.MonitorOf(r);
         int w = Math.Min(r.Width, mon.Width), h = Math.Min(r.Height, mon.Height);
         int x = Math.Clamp(r.Left, mon.Left, mon.Right - w), y = Math.Clamp(r.Top, mon.Top, mon.Bottom - h);
-        Area = new RECT(x, y, x + w, y + h);
-        Monitor = mon;
-        _scale = Win32.DpiOfMonitor(Area) / 96f;
-        _version++;
+        MoveTo(new RECT(x, y, x + w, y + h));
+        Home = Displays.Describe(Area, Monitor, PanelMode, Displays.All());
+        Changed?.Invoke();
+    }
+
+    public void Relocate(RECT r)
+    {
+        if (_disposed) return;
+        if (Displays.Same(r, Area) && Displays.Same(Win32.MonitorOf(r), Monitor) && Win32.DpiOfMonitor(r) / 96f == _scale) return;
+        _adjusting = false;
+        MoveTo(r);
+    }
+
+    private void MoveTo(RECT r)
+    {
+        Area = r;
+        Monitor = Win32.MonitorOf(r);
+        _scale = Win32.DpiOfMonitor(r) / 96f;
         _blocks = [];
-        _shownSig = null;
-        _lastRawSig = null;
-        _lastFingerprint = _ocrFingerprint = 0;
+        Restart();
         _history.Clear();
         _overlay.Hide();
         if (_hovered) ShowToolbar(Area);
         UpdateFrame();
-        Changed?.Invoke();
         Tick();
+    }
+
+    public void Invalidate()
+    {
+        if (_disposed) return;
+        Restart();
+        Tick();
+    }
+
+    private void Restart()
+    {
+        _version++;
+        _run?.Cancel();
+        _shownSig = null;
+        _lastRawSig = null;
+        _lastFingerprint = 0;
+        _knownPrints.Clear();
+        _retryAfter = DateTime.MinValue;
+        _retryLinesAt = null;
+        _lineRetries = 0;
+        _quotaRetries = 0;
+        _lastNotice = null;
+        _nextNotice = DateTime.MinValue;
+    }
+
+    private static TimeSpan RetryPause(int attempt) => TimeSpan.FromSeconds(Math.Min(120, 8 << Math.Clamp(attempt - 1, 0, 4)));
+
+    private void Report(string message, bool notify)
+    {
+        notify = notify && message != _lastNotice && DateTime.UtcNow >= _nextNotice;
+        if (notify)
+        {
+            _lastNotice = message;
+            _nextNotice = DateTime.UtcNow.AddMinutes(1);
+        }
+        Failed?.Invoke(this, message, notify);
     }
 
     private static RECT Offset(RECT r, int dx, int dy) => new(r.Left + dx, r.Top + dy, r.Right + dx, r.Bottom + dy);
@@ -194,7 +255,8 @@ public sealed class LiveArea : IDisposable
         if (_busy || Paused || _disposed || _adjusting) return;
         if (DateTime.UtcNow < _retryAfter) return;
         _busy = true;
-        var ct = _cts.Token;
+        using var run = _run = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        var ct = run.Token;
         int version = _version;
         try
         {
@@ -203,42 +265,53 @@ public sealed class LiveArea : IDisposable
             var tgt = s.TargetLang;
             var options = new OcrOptions(s.UpscaleSmallText, Enhance: false);
             var area = Area;
-            long lastFp = _lastFingerprint, ocrFp = _ocrFingerprint;
-            bool settled = _lastRawSig == _shownSig && DateTime.UtcNow >= _retryAfter;
-            bool ocrDue = DateTime.UtcNow - _lastOcrAt >= OcrGap;
-            var (fp, result) = await Task.Run(async () =>
+            long lastFp = _lastFingerprint, coarseAtOcr = _coarseAtOcr;
+            var known = _knownPrints.ToHashSet();
+            bool retryLines = DateTime.UtcNow >= _retryLinesAt;
+            bool settled = _lastRawSig == _shownSig && !retryLines;
+            var sinceOcr = DateTime.UtcNow - _lastOcrAt;
+            var (fp, coarse, result) = await Task.Run(async () =>
             {
                 using var shot = WindowsOcr.CaptureUnderOverlay(area);
-                long print = WindowsOcr.Fingerprint(shot);
-                if (print == ocrFp && settled) return (print, (List<TextBlock>?)null);
-                if (print != lastFp && !ocrDue) return (print, null);
-                return (print, await _ocr.RecognizeAsync(shot, src, options, ct));
+                var (print, rough) = WindowsOcr.Fingerprints(shot);
+                if (settled && known.Contains(print)) return (print, rough, (List<TextBlock>?)null);
+                if (print != lastFp && sinceOcr < (rough == coarseAtOcr ? SmallChangeGap : OcrGap)) return (print, rough, null);
+                return (print, rough, await _ocr.RecognizeAsync(shot, src, options, ct));
             }, ct);
             if (_disposed || version != _version) return;
             bool imageStable = fp == lastFp;
             _lastFingerprint = fp;
             if (result == null) return;
             _lastOcrAt = DateTime.UtcNow;
-            _ocrFingerprint = fp;
+            _coarseAtOcr = coarse;
 
             var blocks = TextLayout.ToTranslate(result, src, tgt);
             if (Languages.IsAuto(src))
                 src = blocks.Count > 0
-                    ? LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? _ocr.DetectedLanguage
+                    ? LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? Languages.AutoCode
                     : _ocr.DetectedLanguage;
 
-            var sig = string.Join("\n", blocks.Select(b => b.Text));
+            var sig = TextLayout.Signature(blocks);
             var previous = _lastRawSig;
             bool stable = imageStable || sig == previous;
             _lastRawSig = sig;
-            if (sig == _shownSig) return;
+            if (sig == _shownSig && !retryLines)
+            {
+                if (_knownPrints.Count >= MaxKnownPrints) _knownPrints.Clear();
+                _knownPrints.Add(fp);
+                return;
+            }
             if (!stable)
             {
                 bool growing = !string.IsNullOrEmpty(previous) && sig.StartsWith(previous.TrimEnd(), StringComparison.Ordinal);
                 if (growing || !TextLayout.EndsSentence(sig) || TextLayout.Similar(sig, _shownSig)) return;
             }
             bool first = _shownSig == null;
+            if (sig != _shownSig) _lineRetries = 0;
             _shownSig = sig;
+            _retryLinesAt = null;
+            _knownPrints.Clear();
+            _knownPrints.Add(fp);
 
             if (blocks.Count > 0)
             {
@@ -254,12 +327,21 @@ public sealed class LiveArea : IDisposable
                 }
                 if (s.Overlay.ShowRomaji) await Task.Run(() => blocks.ForEach(b => _ = b.Reading), ct);
                 if (_disposed || version != _version) return;
-                if (outcome.Error != null) Failed?.Invoke(outcome.Error);
+                if (outcome.Error != null) Report(outcome.Error, outcome.Failed.Any(f => f));
+                else _lastNotice = null;
                 if (outcome.Failed.All(f => f))
                 {
                     _shownSig = null;
-                    _retryAfter = DateTime.UtcNow.AddSeconds(8);
+                    _quotaRetries = outcome.Quota ? _quotaRetries + 1 : 0;
+                    _retryAfter = DateTime.UtcNow + RetryPause(_quotaRetries);
+                    if (_quotaRetries > 1) blocks = [];
                 }
+                else
+                {
+                    _quotaRetries = 0;
+                    if (outcome.Failed.Any(f => f)) _retryLinesAt = DateTime.UtcNow + RetryPause(++_lineRetries);
+                }
+                if (Languages.IsAuto(src) && TextLayout.IsUnchanged(blocks)) blocks = [];
                 TextLayout.Arrange(blocks, result, Area.Width, Area.Height,
                     new System.Drawing.RectangleF(Monitor.Left - Area.Left, Monitor.Top - Area.Top, Monitor.Width, Monitor.Height));
             }
@@ -273,14 +355,18 @@ public sealed class LiveArea : IDisposable
         catch (Exception e)
         {
             Log.Error("Закреплённая область", e);
-            if (!_disposed) Failed?.Invoke(TranslationService.Describe(e));
+            if (_disposed || version != _version) return;
+            Report(TranslationService.Describe(e), notify: true);
             _shownSig = null;
             _lastRawSig = null;
+            _knownPrints.Clear();
             _retryAfter = DateTime.UtcNow.AddSeconds(8);
         }
         finally
         {
+            _run = null;
             _busy = false;
+            if (!_disposed && version != _version) _dq.TryEnqueue(Tick);
         }
     }
 

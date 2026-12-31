@@ -46,6 +46,7 @@ public static partial class TextLayout
     {
         public string Text = "";
         public double X0, Y0, X1, Y1;
+        public bool Rtl;
         public double H => Y1 - Y0;
         public double W => X1 - X0;
         public double Est => EstimateFontHeight(Text, H);
@@ -70,47 +71,79 @@ public static partial class TextLayout
         !mixed ? (noSpaces ? "" : " ")
         : before.Length > 0 && after.Length > 0 && (Wide(before[^1]) || Wide(after[0])) ? "" : " ";
 
-    public static List<TextBlock> BuildBlocks(IEnumerable<List<Word>> ocrLines, bool noSpaces, bool mixed = false)
+    public static List<TextBlock> BuildBlocks(IEnumerable<List<Word>> ocrLines, bool noSpaces, bool mixed = false, bool rtl = false)
     {
         var lines = new List<Line>();
-        foreach (var words in ocrLines)
+        var rows = ocrLines.ToList();
+        bool rtlPage = rtl || RtlBalance(rows.SelectMany(r => r)) > 0;
+        foreach (var words in rows)
         {
             if (words.Count == 0) continue;
             var sorted = words.OrderBy(w => w.X0).ToList();
             double lineH = sorted.Max(w => w.Y1 - w.Y0);
             if (sorted[0].Text is "O" or "Q" && sorted.Count is >= 2 and <= 4 && char.IsUpper(sorted[1].Text[0]) &&
                 sorted[1].X0 - sorted[0].X1 is var space && space >= 0.5 * lineH && space <= 1.1 * lineH) sorted.RemoveAt(0);
-            Line? cur = null;
-            var sb = new StringBuilder();
+            bool rtlLine = sorted.Any(w => HasRtl(w.Text)) && (rtlPage || RtlBalance(sorted) > 0);
+            var part = new List<Word>();
+            double right = 0;
             foreach (var w in sorted)
             {
-                if (cur != null && w.X0 - cur.X1 > 1.1 * lineH)
+                if (part.Count > 0 && w.X0 - right > 1.1 * lineH)
                 {
-                    cur.Text = sb.ToString();
-                    lines.Add(cur);
-                    cur = null;
-                    sb.Clear();
+                    lines.Add(JoinWords(part, rtlLine, noSpaces, mixed));
+                    part = [];
                 }
-                if (cur == null)
-                {
-                    cur = new Line { X0 = w.X0, Y0 = w.Y0, X1 = w.X1, Y1 = w.Y1 };
-                }
-                else
-                {
-                    sb.Append(Gap(sb.ToString(), w.Text, noSpaces, mixed));
-                    cur.X1 = Math.Max(cur.X1, w.X1);
-                    cur.Y0 = Math.Min(cur.Y0, w.Y0);
-                    cur.Y1 = Math.Max(cur.Y1, w.Y1);
-                }
-                sb.Append(w.Text);
+                right = part.Count == 0 ? w.X1 : Math.Max(right, w.X1);
+                part.Add(w);
             }
-            if (cur != null)
-            {
-                cur.Text = sb.ToString();
-                lines.Add(cur);
-            }
+            lines.Add(JoinWords(part, rtlLine, noSpaces, mixed));
         }
         return GroupLines(lines.Where(l => l.Text.Trim().Length > 0).ToList(), noSpaces, mixed);
+    }
+
+    private static Line JoinWords(List<Word> words, bool rtl, bool noSpaces, bool mixed)
+    {
+        var sb = new StringBuilder();
+        foreach (var w in rtl ? RightToLeft(words) : words)
+        {
+            if (sb.Length > 0) sb.Append(Gap(sb.ToString(), w.Text, noSpaces, mixed));
+            sb.Append(w.Text);
+        }
+        return new Line
+        {
+            Text = sb.ToString(), Rtl = rtl,
+            X0 = words[0].X0, Y0 = words.Min(w => w.Y0), X1 = words.Max(w => w.X1), Y1 = words.Max(w => w.Y1),
+        };
+    }
+
+    private static bool IsRtl(char c) => LanguageDetector.Of(c) is LanguageDetector.Script.Arabic or LanguageDetector.Script.Hebrew;
+
+    public static bool IsRightToLeft(string text)
+    {
+        var letters = text.Where(char.IsLetter).ToList();
+        return letters.Count > 0 && (IsRtl(letters[0]) || letters.Count(IsRtl) * 2 > letters.Count);
+    }
+
+    private static bool HasRtl(string text) => text.Any(IsRtl);
+
+    private static int RtlBalance(IEnumerable<Word> words) =>
+        words.SelectMany(w => w.Text).Where(char.IsLetter).Sum(c => IsRtl(c) ? 1 : -1);
+
+    private static List<Word> RightToLeft(List<Word> words)
+    {
+        var result = new List<Word>();
+        for (int i = words.Count - 1; i >= 0; i--)
+        {
+            int start = i;
+            if (!HasRtl(words[i].Text) && words[i].Text.Any(char.IsLetterOrDigit))
+                for (int k = i - 1; k >= 0 && !HasRtl(words[k].Text); k--)
+                    if (words[k].Text.Any(char.IsLetterOrDigit)) start = k;
+            var run = words.GetRange(start, i - start + 1);
+            if (!run.Any(w => w.Text.Any(char.IsLetter))) run.Reverse();
+            result.AddRange(run);
+            i = start;
+        }
+        return result;
     }
 
     [GeneratedRegex(@"^\s*([•·●▪■◆►▶\-–—*]|\[|\+\d|\(?\d{1,3}[.)]\s|[A-Za-z][.)]\s)")]
@@ -128,9 +161,10 @@ public static partial class TextLayout
         if (ln.Y0 - last.Y0 < 0.5 * g.H || gap > 0.8 * em) return false;
         double ratio = ln.H / Math.Max(1.0, g.H), estRatio = ln.Est / Math.Max(1.0, Median(g.Ests));
         if (ratio is < 0.7 or > 1.4 && !(prose && estRatio <= 1.33 && estRatio >= (StartsLower(ln.Text) ? 0.6 : 0.75))) return false;
-        bool leftAligned = Math.Abs(ln.X0 - last.X0) <= 1.5 * g.H;
+        bool rtl = ln.Rtl && last.Rtl;
+        bool startAligned = Math.Abs(rtl ? ln.X1 - last.X1 : ln.X0 - last.X0) <= 1.5 * g.H;
         bool centered = Math.Abs((ln.X0 + ln.X1) / 2 - (last.X0 + last.X1) / 2) <= 1.5 * g.H;
-        if (!leftAligned && !centered) return false;
+        if (!startAligned && !centered) return false;
 
         if (ItemStart().IsMatch(ln.Text)) return false;
 
@@ -159,8 +193,8 @@ public static partial class TextLayout
                 double edge = lines.Where(o => Math.Abs(o.X0 - ln.X0) <= 1.5 * g.H && o.H / g.H is >= 0.7 and <= 1.4).Select(o => o.X1).Append(last.X1).Max();
                 if (!prose || !running || last.X1 + charW + firstWordW < edge - charW) return false;
             }
-            double paraRight = Math.Max(g.X1, ln.X1);
-            if (last.X1 + charW + firstWordW < paraRight - charW) return false;
+            double free = rtl ? last.X0 - Math.Min(g.X0, ln.X0) : Math.Max(g.X1, ln.X1) - last.X1;
+            if (free > 2 * charW + firstWordW) return false;
         }
         return true;
     }
@@ -282,6 +316,24 @@ public static partial class TextLayout
         return list.Where(b => WorthTranslating(b.Text, sourceLang, targetLang, page)).ToList();
     }
 
+    public static string PlainText(IEnumerable<TextBlock> blocks)
+    {
+        var rows = new List<List<TextBlock>>();
+        foreach (var b in blocks.OrderBy(b => b.Y0))
+        {
+            if (rows.Count > 0 && b.Y0 - rows[^1][0].Y0 < 0.5 * Math.Min(b.LineHeight, rows[^1][0].LineHeight)) rows[^1].Add(b);
+            else rows.Add([b]);
+        }
+        return string.Join("\r\n", rows.SelectMany(r => r.OrderBy(b => b.X0))
+            .Select(b => (string.IsNullOrWhiteSpace(b.Translation) ? b.Text : b.Translation).Trim().ReplaceLineEndings("\r\n")));
+    }
+
+    public static string Signature(IEnumerable<TextBlock> blocks) =>
+        string.Join("\n", blocks.Select(b => b.Text.TrimEnd(' ', '|', '_', '▌', '▏', '█')));
+
+    public static bool IsUnchanged(IReadOnlyCollection<TextBlock> blocks) => blocks.Count > 0 && blocks.All(b =>
+        !b.Failed && string.Equals(b.Text.Trim(), b.Translation?.Trim(), StringComparison.OrdinalIgnoreCase));
+
     private static string? PageLanguage(List<TextBlock> list)
     {
         var votes = list.Where(b => b.Text.Count(char.IsLetter) >= 12)
@@ -291,7 +343,9 @@ public static partial class TextLayout
             .Select(g => (g.First().Lang, Weight: g.Sum(v => v.Weight)))
             .OrderByDescending(v => v.Weight)
             .ToList();
-        return votes.Count > 0 ? votes[0].Lang : LanguageDetector.Detect(string.Join(' ', list.Select(b => b.Text)));
+        if (votes.Count > 0) return votes[0].Lang;
+        var all = string.Join(' ', list.Select(b => b.Text));
+        return LanguageDetector.Detect(all) ?? (LanguageDetector.LooksEnglish(all) ? "en" : null);
     }
 
     public static bool WorthTranslating(string text, string sourceLang, string targetLang, string? pageLang = null)
@@ -300,8 +354,16 @@ public static partial class TextLayout
         if (letters < 2) return false;
         if (Languages.IsAuto(sourceLang))
         {
-            if (!LanguageDetector.IsInLanguage(text, targetLang)) return true;
-            return letters < 12 && pageLang != null && Languages.Primary(pageLang) != Languages.Primary(targetLang) &&
+            var target = Languages.Primary(targetLang);
+            if (LanguageDetector.MainScript(text) != LanguageDetector.ScriptOf(targetLang)) return true;
+            if (letters >= 12)
+            {
+                if (LanguageDetector.Detect(text) is { } own) return Languages.Primary(own) != target;
+                if (target != "en") return true;
+            }
+            if (pageLang == null)
+                return LanguageDetector.ScriptOf(targetLang) == LanguageDetector.Script.Latin && (target != "en" || !LanguageDetector.LooksEnglish(text));
+            return Languages.Primary(pageLang) != target &&
                    LanguageDetector.ScriptOf(pageLang) == LanguageDetector.ScriptOf(targetLang) &&
                    !LanguageDetector.HasMarkersOf(text, targetLang);
         }

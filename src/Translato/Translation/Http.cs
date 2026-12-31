@@ -6,7 +6,10 @@ using Translato.Core;
 
 namespace Translato.Translation;
 
-public sealed class TranslationException(string message) : Exception(message);
+public sealed class TranslationException(string message, bool quota = false) : Exception(message)
+{
+    public bool Quota => quota;
+}
 
 internal static class Http
 {
@@ -94,7 +97,7 @@ internal static class Http
                 await Task.Delay(RetryDelay(resp, attempt), ct);
                 continue;
             }
-            if (!resp.IsSuccessStatusCode) throw new TranslationException(Describe(resp.StatusCode, body));
+            if (!resp.IsSuccessStatusCode) throw new TranslationException(Describe(resp.StatusCode, body), (int)resp.StatusCode is 402 or 429 or 456 || IsFreeQuota(body));
             return Parse(body);
         }
     }
@@ -104,8 +107,9 @@ internal static class Http
         e.InnerException is IOException or System.Net.Sockets.SocketException;
 
     private static bool IsTransient(HttpStatusCode code, string body) =>
-        code is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable &&
-        !body.Contains("YOU USED ALL AVAILABLE FREE TRANSLATIONS", StringComparison.OrdinalIgnoreCase);
+        code is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable && !IsFreeQuota(body);
+
+    private static bool IsFreeQuota(string body) => body.Contains("YOU USED ALL AVAILABLE FREE TRANSLATIONS", StringComparison.OrdinalIgnoreCase);
 
     private static TimeSpan RetryDelay(HttpResponseMessage resp, int attempt)
     {
@@ -141,12 +145,12 @@ internal static class Http
 
     private static string Describe(HttpStatusCode code, string body)
     {
-        if (body.Contains("YOU USED ALL AVAILABLE FREE TRANSLATIONS", StringComparison.OrdinalIgnoreCase))
+        if (IsFreeQuota(body))
             return Loc.T("err.myMemoryQuota");
         var detail = Short(ExtractMessage(body));
         return (int)code switch
         {
-            401 or 403 => Loc.F("err.http401", (int)code, "").TrimEnd(),
+            401 or 403 => Loc.F("err.http401", (int)code, body.TrimStart().StartsWith('<') ? "" : detail).TrimEnd(),
             400 when body.Contains("API_KEY_INVALID", StringComparison.Ordinal) || body.Contains("API key not valid", StringComparison.OrdinalIgnoreCase)
                 => Loc.F("err.http401", (int)code, "").TrimEnd(),
             404 => Loc.F("err.http404", detail),
@@ -162,8 +166,8 @@ internal static class Http
         try
         {
             var n = JsonNode.Parse(body);
-            return n?["error"]?["message"]?.GetValue<string>()
-                ?? n?["message"]?.GetValue<string>()
+            return (n?["error"] as JsonObject)?["message"]?.ToString()
+                ?? n?["message"]?.ToString()
                 ?? n?["error"]?.ToString()
                 ?? body;
         }

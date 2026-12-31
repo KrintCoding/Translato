@@ -16,28 +16,44 @@ public interface IContextTranslator : ITranslator
     Task<string[]> TranslateAsync(IReadOnlyList<string> texts, string source, string target, IReadOnlyList<string> context, CancellationToken ct);
 }
 
-public sealed class MyMemoryTranslator(string email) : ITranslator
+public sealed class PartialTranslationException(string?[] texts, Exception cause) : Exception(cause.Message, cause)
 {
+    public string?[] Texts => texts;
+}
+
+public sealed class MyMemoryTranslator(string email, string server = MyMemoryTranslator.DefaultServer) : ITranslator
+{
+    public const string DefaultServer = "https://api.mymemory.translated.net";
+
     public static bool IsValidEmail(string email) =>
         System.Text.RegularExpressions.Regex.IsMatch(email.Trim(), @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
 
     private static readonly SemaphoreSlim Parallel = new(12);
+    private const int MaxErrors = 3;
 
-    private async Task<string> RequestAsync(string q, string pair, CancellationToken ct)
+    private async Task<string> RequestAsync(string q, string pair, Action<Exception> failed, CancellationToken queue, CancellationToken ct)
     {
-        var url = $"https://api.mymemory.translated.net/get?q={Uri.EscapeDataString(q)}&langpair={Uri.EscapeDataString(pair)}";
+        var url = $"{server}/get?q={Uri.EscapeDataString(q)}&langpair={Uri.EscapeDataString(pair)}";
         if (IsValidEmail(email)) url += "&de=" + Uri.EscapeDataString(email.Trim());
-        await Parallel.WaitAsync(ct);
+        await Parallel.WaitAsync(queue);
         try
         {
+            queue.ThrowIfCancellationRequested();
             var data = await Http.SendAsync(new HttpRequestMessage(HttpMethod.Get, url), ct);
             var status = data["responseStatus"]?.ToString();
             var outText = WebUtility.HtmlDecode(data["responseData"]?["translatedText"]?.GetValue<string>() ?? "");
             if (outText.Contains("YOU USED ALL AVAILABLE FREE TRANSLATIONS", StringComparison.OrdinalIgnoreCase))
-                throw new TranslationException(Loc.T("err.myMemoryQuota"));
+                throw new TranslationException(Loc.T("err.myMemoryQuota"), quota: true);
+            if (outText.Contains("SELECT TWO DISTINCT LANGUAGES", StringComparison.OrdinalIgnoreCase) && pair.StartsWith("Autodetect|", StringComparison.Ordinal))
+                return q;
             if (status != "200" || outText.StartsWith("MYMEMORY WARNING", StringComparison.OrdinalIgnoreCase))
                 throw new TranslationException(data["responseDetails"]?.ToString() is { Length: > 0 } d ? d : outText.Length > 0 ? outText : Loc.T("err.myMemory"));
             return outText;
+        }
+        catch (Exception e)
+        {
+            failed(e);
+            throw;
         }
         finally
         {
@@ -47,35 +63,41 @@ public sealed class MyMemoryTranslator(string email) : ITranslator
 
     private static string Code(string c) => c switch { "nb" => "no", "auto" => "Autodetect", _ => c };
 
-    private async Task<string> TranslateOneAsync(string text, string pair, CancellationToken ct)
+    private async Task<string> TranslateOneAsync(string text, string pair, Action<Exception> failed, CancellationToken queue, CancellationToken ct)
     {
-        return string.Join(" ", await Task.WhenAll(TextLayout.SplitChunks(text).Select(chunk => RequestAsync(chunk, pair, ct))));
+        return string.Join(" ", await Task.WhenAll(TextLayout.SplitChunks(text).Select(chunk => RequestAsync(chunk, pair, failed, queue, ct))));
     }
 
     public async Task<string[]> TranslateAsync(IReadOnlyList<string> texts, string source, string target, CancellationToken ct)
     {
         var pair = $"{Code(source)}|{Code(target)}";
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var tasks = texts.Select(async t =>
+        using var queue = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var errors = new List<Exception>();
+        void Failed(Exception e)
+        {
+            bool stop;
+            lock (errors)
+            {
+                if (queue.IsCancellationRequested) return;
+                errors.Add(e);
+                stop = errors.Count >= MaxErrors || e is TranslationException { Quota: true };
+            }
+            if (stop) queue.Cancel();
+        }
+        var done = await Task.WhenAll(texts.Select(async t =>
         {
             try
             {
-                return await TranslateOneAsync(t, pair, cts.Token);
+                return await TranslateOneAsync(t, pair, Failed, queue.Token, ct);
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception) when (!ct.IsCancellationRequested)
             {
-                cts.Cancel();
-                throw;
+                return null;
             }
-        }).ToList();
-        try
-        {
-            return await Task.WhenAll(tasks);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested && tasks.Any(t => t.IsFaulted))
-        {
-            throw tasks.First(t => t.IsFaulted).Exception!.InnerException!;
-        }
+        }));
+        if (errors.Count == 0) return done!;
+        if (done.All(t => t == null)) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(errors[^1]);
+        throw new PartialTranslationException(done, errors[^1]);
     }
 }
 

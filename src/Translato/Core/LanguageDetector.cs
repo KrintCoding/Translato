@@ -75,16 +75,6 @@ public static class LanguageDetector
         }
     }
 
-    public static bool IsInLanguage(string text, string code)
-    {
-        var script = MainScript(text);
-        if (script == Script.None) return false;
-        if (script != ScriptOf(code)) return false;
-        int letters = text.Count(char.IsLetter);
-        if (letters < 12) return true;
-        return Languages.Primary(Detect(text) ?? "") == Languages.Primary(code);
-    }
-
     private static readonly Dictionary<string, string[]> CyrillicWords = new()
     {
         ["ru"] = ["и", "в", "не", "на", "что", "я", "с", "он", "как", "это", "по", "но", "из", "у", "за", "от", "то", "все", "так", "его", "для", "мы", "вы", "уже", "или", "нет", "был", "если", "только", "когда", "есть", "чтобы", "ещё", "еще", "очень"],
@@ -147,7 +137,27 @@ public static class LanguageDetector
         ["vi"] = ["và", "của", "là", "có", "không", "được", "cho", "này", "với", "các", "những", "một", "trong", "người", "tôi", "bạn", "đã", "sẽ", "để", "khi", "thì", "đó", "rất", "cũng", "như", "nhưng", "hay", "từ", "ra", "vào"],
     };
 
-    private static string Latin(string text)
+    private static readonly HashSet<string> EnglishLabels =
+    [
+        "new", "game", "load", "loading", "save", "saved", "settings", "quit", "exit", "back", "play", "resume", "wait", "press", "key", "button",
+        "health", "strength", "damage", "weapon", "weapons", "armor", "shield", "sword", "items", "inventory", "map", "quests", "skills", "sound",
+        "graphics", "volume", "language", "yes", "close", "open", "next", "previous", "help", "search", "file", "edit", "view", "tools", "window",
+        "delete", "remove", "add", "buy", "sell", "shop", "rewards", "enemy", "enemies", "attack", "speed", "power", "create", "choose", "select",
+        "change", "apply", "controls", "brightness", "low", "high", "off", "out", "now", "here", "how", "why", "who", "when", "where", "they",
+        "she", "his", "just", "get", "know", "think", "look", "see", "need", "want", "take", "give", "good", "bad", "right", "left", "up", "down",
+        "first", "more", "less", "than", "then", "options", "credits", "achievements", "multiplayer", "singleplayer", "resolution", "fullscreen",
+        "campaign", "continue", "character", "abilities", "spells", "difficulty", "easy", "hard", "upgrade", "equip", "cancel", "accept", "decline",
+        "retry", "restart", "friends", "chapter", "score", "leaderboard", "account", "login", "logout", "password", "download", "upload", "install",
+    ];
+
+    public static bool LooksEnglish(string text)
+    {
+        var words = Words(text.ToLowerInvariant()).Where(w => w.Count(char.IsLetter) >= 2).ToList();
+        int hits = words.Count(w => EnglishLabels.Contains(w) || LatinWords["en"].Contains(w));
+        return hits > 0 && hits * 2 >= words.Count;
+    }
+
+    private static string? Latin(string text)
     {
         var lower = text.ToLowerInvariant();
         if (lower.IndexOfAny(['ơ', 'ư', 'đ', 'ạ', 'ả', 'ấ', 'ầ', 'ẩ', 'ẫ', 'ậ', 'ắ', 'ằ', 'ặ', 'ẹ', 'ẻ', 'ẽ', 'ế', 'ề', 'ể', 'ễ', 'ệ', 'ỉ', 'ị', 'ọ', 'ỏ', 'ố', 'ồ', 'ổ', 'ỗ', 'ộ', 'ớ', 'ờ', 'ở', 'ỡ', 'ợ', 'ụ', 'ủ', 'ứ', 'ừ', 'ử', 'ữ', 'ự', 'ỳ', 'ỵ', 'ỷ', 'ỹ']) >= 0) return "vi";
@@ -164,7 +174,7 @@ public static class LanguageDetector
         if (lower.IndexOfAny(['ä', 'ö', 'ü']) >= 0) return "de";
         if (lower.IndexOfAny(['å', 'æ', 'ø']) >= 0) return "sv";
         if (lower.IndexOfAny(['ç', 'œ', 'ê', 'è', 'à', 'ù', 'î', 'ô', 'û', 'ë', 'ï']) >= 0) return "fr";
-        return "en";
+        return null;
     }
 
     public static int CommonWordHits(string text)

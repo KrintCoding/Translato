@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using System.Drawing.Imaging;
+using Microsoft.ML.OnnxRuntime;
 using RapidOcrNet;
 using SkiaSharp;
 using Translato.Core;
@@ -16,16 +17,18 @@ public static class RapidEngine
     {
         DoAngle = false,
         LimitSideLen = 160,
-        MaxSideLen = 1280,
-        RecMaxDegreeOfParallelism = 4,
+        MaxSideLen = 2560,
+        RecMaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 4, 6),
         ReturnWordBox = true,
     };
 
-    private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(3);
+    private const int LargeShot = 1_500_000;
+    private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(3), LargeLimit = TimeSpan.FromSeconds(15), CheckEvery = TimeSpan.FromMinutes(1);
     private static readonly object Gate = new();
     private static readonly Dictionary<Model, RapidOcr> Engines = new();
     private static Timer? _idleTimer;
-    private static long _lastUse;
+    private static long _lastUse, _lastLarge;
+    private static int _active;
 
     public static bool IsInstalled => File.Exists(Path.Combine(Dir, "PP-OCRv6_rec_small.onnx"));
 
@@ -67,22 +70,46 @@ public static class RapidEngine
         }
     }
 
-    private static RapidOcr Get(Model m)
+    private static RapidOcr Get(Model m, bool use = false)
     {
         lock (Gate)
         {
             _lastUse = Environment.TickCount64;
             if (!Engines.TryGetValue(m, out var engine)) Engines[m] = engine = Load(m);
-            _idleTimer ??= new Timer(_ => UnloadIdle(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+            _idleTimer ??= new Timer(_ => UnloadIdle(), null, CheckEvery, CheckEvery);
+            if (use) _active++;
             return engine;
+        }
+    }
+
+    private static void Release(bool large)
+    {
+        lock (Gate)
+        {
+            _active--;
+            _lastUse = Environment.TickCount64;
+            if (!large) return;
+            _lastLarge = _lastUse;
+            _idleTimer?.Change(LargeLimit, CheckEvery);
         }
     }
 
     private static void UnloadIdle()
     {
+        List<Model> reload = [];
         lock (Gate)
         {
-            if (Engines.Count == 0 || Environment.TickCount64 - _lastUse < IdleLimit.TotalMilliseconds) return;
+            if (Engines.Count == 0) return;
+            long now = Environment.TickCount64;
+            bool afterLarge = _lastLarge != 0 && now - _lastLarge >= LargeLimit.TotalMilliseconds - 100;
+            if (!afterLarge && now - _lastUse < IdleLimit.TotalMilliseconds) return;
+            if (_active > 0)
+            {
+                _idleTimer?.Change(TimeSpan.FromSeconds(1), CheckEvery);
+                return;
+            }
+            _lastLarge = 0;
+            if (now - _lastUse < IdleLimit.TotalMilliseconds) reload.AddRange(Engines.Keys);
             foreach (var engine in Engines.Values)
                 lock (engine) engine.Dispose();
             Engines.Clear();
@@ -90,6 +117,7 @@ public static class RapidEngine
             _idleTimer = null;
         }
         Memory.Trim();
+        reload.ForEach(Preload);
     }
 
     private static RapidOcr Load(Model m)
@@ -102,9 +130,10 @@ public static class RapidEngine
                 _ => ("PP-OCRv6_rec_small.onnx", "ppocrv6_dict.txt"),
             };
             var engine = new RapidOcr();
-            using var session = RapidOcr.GetDefaultSessionOptions(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
-            session.EnableCpuMemArena = false;
+            using var session = RapidOcr.GetDefaultSessionOptions(Math.Clamp(Environment.ProcessorCount / 2, 1, 6));
+            session.GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL;
             session.EnableMemoryPattern = false;
+            session.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
             engine.InitModels(RapidOcrModelSet.PPOCRv6Small with
             {
                 DetModelPath = Path.Combine(Dir, "PP-OCRv6_det_small.onnx"),
@@ -119,9 +148,17 @@ public static class RapidEngine
     public static (List<List<TextLayout.Word>> Lines, double Confidence) Recognize(Bitmap shot, Model m, CancellationToken ct = default)
     {
         if (Math.Min(shot.Width, shot.Height) < MinSide) return ([], 0);
-        var engine = Get(m);
         using var sk = ToSkia(shot, out int padX, out int padY);
-        var result = Detect(engine, sk, ct);
+        var engine = Get(m, use: true);
+        OcrResult result;
+        try
+        {
+            result = Detect(engine, sk, ct);
+        }
+        finally
+        {
+            Release((long)shot.Width * shot.Height >= LargeShot);
+        }
 
         double scoreSum = 0;
         int chars = 0;

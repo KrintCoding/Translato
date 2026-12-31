@@ -11,7 +11,7 @@ public sealed class InputHook : IDisposable
 
     private readonly HookProc _mouseProc;
     private readonly HookProc _keyProc;
-    private readonly ManualResetEventSlim _ready = new();
+    private readonly ManualResetEventSlim _ready = new(), _applied = new();
     private volatile HotkeyBinding[] _bindings = [new()];
     private volatile bool _listening;
     private volatile bool _anyKey;
@@ -37,12 +37,15 @@ public sealed class InputHook : IDisposable
         _ready.Wait(2000);
     }
 
-    public void Set(HotkeyBinding[]? bindings = null, bool listening = false, bool anyKey = false)
+    public void Set(HotkeyBinding[]? bindings = null, bool listening = false, bool anyKey = false, bool wait = false)
     {
         if (bindings != null) _bindings = bindings;
         _anyKey = anyKey;
         _listening = listening;
-        if (_threadId != 0) PostThreadMessageW(_threadId, WM_APP_APPLY, IntPtr.Zero, IntPtr.Zero);
+        if (_threadId == 0) return;
+        _applied.Reset();
+        PostThreadMessageW(_threadId, WM_APP_APPLY, IntPtr.Zero, IntPtr.Zero);
+        if (wait) _applied.Wait(200);
     }
 
     public void Dispose()
@@ -59,7 +62,11 @@ public sealed class InputHook : IDisposable
         while (GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
         {
             if (msg.message == WM_HOTKEY) Raise((int)msg.wParam - 1);
-            else if (msg.message == WM_APP_APPLY) Apply();
+            else if (msg.message == WM_APP_APPLY)
+            {
+                Apply();
+                _applied.Set();
+            }
         }
         ReleaseAll();
     }
@@ -97,7 +104,7 @@ public sealed class InputHook : IDisposable
             }
         }
         var module = GetModuleHandleW(null);
-        if (bindings.Any(b => b.Kind == "mouse") || _listening)
+        if (bindings.Any(b => b.Kind == "mouse") || _listening || _swallowUp)
             _mouseHook = SetWindowsHookExW(WH_MOUSE_LL, _mouseProc, module, 0);
         if (_listening)
             _keyHook = SetWindowsHookExW(WH_KEYBOARD_LL, _keyProc, module, 0);
@@ -138,7 +145,11 @@ public sealed class InputHook : IDisposable
                 for (int i = 0; i < bindings.Length; i++)
                 {
                     if (bindings[i].Kind != "mouse" || bindings[i].Button != button) continue;
-                    if (down) Raise(i);
+                    if (down)
+                    {
+                        _swallowUp = true;
+                        Raise(i);
+                    }
                     return new IntPtr(1);
                 }
             }

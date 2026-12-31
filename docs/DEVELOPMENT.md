@@ -77,9 +77,10 @@ For a test install on a PC where Translato is already installed, pass a differen
 
 Push a tag such as `v1.1.0`. The **Release** workflow (`.github/workflows/release.yml`) then:
 
-1. Publishes the app with the version from the tag and the repository URL.
-2. Builds the installer and the portable zip.
-3. Creates a **draft** release with both files.
+1. Runs `--selftest` and stops if a check fails.
+2. Publishes the app with the version from the tag and the repository URL.
+3. Builds the installer and the portable zip.
+4. Creates a **draft** release with both files.
 
 Check the draft and publish it. Installed copies find the update within 12 hours. A tag with a suffix, such as `v1.2.0-beta.1`, creates a pre-release, which automatic updates ignore.
 

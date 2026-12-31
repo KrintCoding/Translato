@@ -106,12 +106,12 @@ Type: filesandordirs; Name: "{app}\app"; Check: IsOurAppDir
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExePath}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExePath}"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExePath}"; Tasks: desktopicon; Check: not IsUpdate or HasDesktopIcon
 Name: "{app}\{#AppName}"; Filename: "{app}\{#AppExePath}"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#AppName}"; \
-    ValueData: """{app}\{#AppExePath}"" --tray"; Tasks: autostart; Flags: uninsdeletevalue
+    ValueData: """{app}\{#AppExePath}"" --tray"; Tasks: autostart; Flags: uninsdeletevalue; Check: not IsUpdate
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "{#AppName}"; ValueType: none; \
     Tasks: not autostart; Flags: deletevalue uninsdeletevalue; Check: not IsUpdate
 
@@ -138,6 +138,11 @@ const
 function IsUpdate: Boolean;
 begin
   Result := WizardSilent and (Pos('/UPDATE', UpperCase(GetCmdTail)) > 0);
+end;
+
+function HasDesktopIcon: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{autodesktop}\{#AppName}.lnk'));
 end;
 
 function IsOurAppDir: Boolean;

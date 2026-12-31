@@ -17,6 +17,8 @@ public sealed class AppController
     private DispatcherQueue _dq = null!;
     private InputHook _input = null!;
     private OverlayWindow _overlay = null!;
+    private StatusToast _toast = null!;
+    private static readonly TimeSpan NoticeTime = TimeSpan.FromSeconds(3), ErrorTime = TimeSpan.FromSeconds(7);
     private DispatcherQueueTimer _hoverTimer = null!;
     private readonly List<LiveArea> _live = new();
     private readonly ScreenOcr _ocr = new();
@@ -46,21 +48,32 @@ public sealed class AppController
     public string HotkeyShortName => InputHook.Describe(Settings.Hotkey, shortName: true);
     public string PinHotkeyName => InputHook.Describe(Settings.PinHotkey);
 
-    private static HotkeyBinding[] Bindings => [Settings.Hotkey, Settings.PinHotkey];
+    private HotkeyBinding[] Bindings => _overlay.IsShown && !_picking
+        ? [Settings.Hotkey, Settings.PinHotkey, Settings.CancelHotkey, CopyHotkey]
+        : [Settings.Hotkey, Settings.PinHotkey];
 
-    private static HotkeyBinding[] AllBindings => [Settings.Hotkey, Settings.PinHotkey, Settings.CancelHotkey];
+    private static readonly HotkeyBinding CopyHotkey = HotkeyBinding.Key(0x43, Native.Win32.MOD_CONTROL);
+    public static string CopyHotkeyName => InputHook.Describe(CopyHotkey);
+
+    private bool _picking;
+    private (RECT Area, string Text) _shownText;
+
+    private static HotkeyBinding[] AllBindings => [Settings.Hotkey, Settings.PinHotkey, Settings.CancelHotkey, CopyHotkey];
 
     public void Start(DispatcherQueue dq)
     {
         _dq = dq;
         _overlay = new OverlayWindow();
         _overlay.Dismissed += () => Dismiss(byUser: true);
+        _overlay.ShownChanged += UpdateBindings;
+        _toast = new StatusToast(dq);
 
         _input = new InputHook();
         _input.Triggered += action => _dq.TryEnqueue(() => OnHotkey(action));
         _input.Captured += b => _dq.TryEnqueue(() => FinishRebind(b));
         _input.BindFailed += (index, b) => _dq.TryEnqueue(() =>
         {
+            if (index >= 2) return;
             if (_prevBinding is { } prev && index == _rebindAction && _rebindAction != 2 && DateTime.UtcNow - _reboundAt < TimeSpan.FromSeconds(5))
             {
                 _prevBinding = null;
@@ -106,10 +119,12 @@ public sealed class AppController
     {
         _shuttingDown = true;
         _hoverTimer?.Stop();
+        _displayTimer?.Stop();
         foreach (var live in _live.ToList()) live.Dispose();
         _cts?.Cancel();
         _input?.Dispose();
         _overlay?.Dispose();
+        _toast?.Dispose();
     }
 
     public void SetReady() =>
@@ -124,8 +139,29 @@ public sealed class AppController
     private void OnHotkey(int action)
     {
         if (_rebindCallback != null) return;
-        if (action == 1) PinArea();
+        if (action == 2)
+        {
+            if (_overlay.IsShown && !_picking) Dismiss(byUser: true);
+        }
+        else if (action == 3)
+        {
+            if (_overlay.IsShown && !_picking) CopyTranslation();
+        }
+        else if (action == 1) PinArea();
         else SelectAndTranslate();
+    }
+
+    private async void CopyTranslation()
+    {
+        var (area, text) = _shownText;
+        int gen = _gen;
+        bool copied = await ClipboardText.SetAsync(_overlay.Handle, text);
+        if (gen == _gen && _overlay.IsShown) _toast.Message(area, Loc.T(copied ? "status.copied" : "status.copyFailed"), NoticeTime);
+    }
+
+    private void UpdateBindings()
+    {
+        if (_rebindCallback == null && !_shuttingDown) _input.Set(Bindings, wait: true);
     }
 
     public void SelectAndTranslate()
@@ -167,6 +203,7 @@ public sealed class AppController
         DropPending();
         _cts?.Cancel();
         _overlay.Hide();
+        _toast.Hide();
         _shownSig = null;
         if (byUser) SetReady();
     }
@@ -192,9 +229,14 @@ public sealed class AppController
     public void PinArea()
     {
         if (SelectionWindow.IsActive) return;
+        _toast.Hide();
         WarmUpOcr();
+        _picking = true;
+        if (_overlay.IsShown) UpdateBindings();
         SelectionWindow.Pick(AccentColor, (rect, shot) =>
         {
+            _picking = false;
+            if (_overlay.IsShown) UpdateBindings();
             shot?.Dispose();
             if (rect is not { } r)
             {
@@ -207,21 +249,26 @@ public sealed class AppController
 
     public void AddLiveArea(RECT r) => AddLiveArea(r, null, announce: true);
 
-    private void AddLiveArea(RECT r, bool? panel, bool announce)
+    private void AddLiveArea(RECT r, PinnedArea? home, bool announce)
     {
         if (_live.Count >= MaxLiveAreas) _live[0].Dispose();
-        var live = new LiveArea(_dq, r, _translator, panel);
+        var live = new LiveArea(_dq, r, _translator, home);
         live.Changed += SaveLiveAreas;
         live.Closed += a =>
         {
             _live.Remove(a);
+            _toast.Hide();
             if (_live.Count == 0) _hoverTimer.Stop();
             if (_shuttingDown) return;
             SaveLiveAreas();
             LiveChanged?.Invoke();
             SetReady();
         };
-        live.Failed += msg => SetStatus(StatusKind.Error, Loc.T("status.error"), msg);
+        live.Failed += (a, msg, notify) =>
+        {
+            SetStatus(StatusKind.Error, Loc.T("status.error"), msg);
+            if (notify) _toast.Message(a.Area, msg, ErrorTime);
+        };
         _live.Add(live);
         _hoverTimer.Start();
         SaveLiveAreas();
@@ -230,25 +277,65 @@ public sealed class AppController
     }
 
     private bool _shuttingDown, _testMode;
+    private readonly List<PinnedArea> _parked = [];
+    private List<Display> _displays = [];
+    private DispatcherQueueTimer? _displayTimer;
 
     private void SaveLiveAreas()
     {
         if (_testMode) return;
-        SettingsStore.Update(s => s.PinnedAreas = _live
-            .Select(a => new PinnedArea { X = a.Area.Left, Y = a.Area.Top, Width = a.Area.Width, Height = a.Area.Height, Panel = a.PanelMode })
-            .ToList());
+        SettingsStore.Update(s => s.PinnedAreas = _live.Select(a => a.Home).Concat(_parked).ToList());
     }
 
     private void RestoreLiveAreas()
     {
-        foreach (var a in Settings.PinnedAreas.ToList())
+        _displays = Displays.All();
+        _parked.AddRange(Settings.PinnedAreas);
+        RestoreParked();
+    }
+
+    private void RestoreParked()
+    {
+        foreach (var a in _parked.ToList())
         {
-            var r = new RECT(a.X, a.Y, a.X + a.Width, a.Y + a.Height);
-            var mon = Native.Win32.MonitorOf(r);
-            bool visible = r.Left < mon.Right && r.Right > mon.Left && r.Top < mon.Bottom && r.Bottom > mon.Top;
-            if (visible) AddLiveArea(r, a.Panel, announce: false);
+            if (_live.Count >= MaxLiveAreas) return;
+            if (Displays.Place(a, _displays) is not { } r) continue;
+            _parked.Remove(a);
+            AddLiveArea(r, a, announce: false);
         }
-        SaveLiveAreas();
+    }
+
+    public void OnDisplaysChanged()
+    {
+        if (_displayTimer == null)
+        {
+            _displayTimer = _dq.CreateTimer();
+            _displayTimer.Interval = TimeSpan.FromMilliseconds(700);
+            _displayTimer.IsRepeating = false;
+            _displayTimer.Tick += (_, _) => ApplyDisplays();
+        }
+        _displayTimer.Stop();
+        _displayTimer.Start();
+    }
+
+    private void ApplyDisplays()
+    {
+        if (_shuttingDown) return;
+        var displays = Displays.All();
+        if (displays.Count == 0 || displays.SequenceEqual(_displays)) return;
+        _displays = displays;
+        foreach (var live in _live.ToList())
+        {
+            if (Displays.Place(live.Home, displays) is { } r)
+            {
+                live.Relocate(r);
+                continue;
+            }
+            live.Home.Paused = live.Paused;
+            _parked.Add(live.Home);
+            live.Dispose();
+        }
+        RestoreParked();
     }
 
     public void RefreshLiveAreas()
@@ -258,7 +345,9 @@ public sealed class AppController
 
     public void ClearLiveAreas()
     {
+        _parked.Clear();
         foreach (var live in _live.ToList()) live.Dispose();
+        SaveLiveAreas();
         SetReady();
     }
 
@@ -266,9 +355,14 @@ public sealed class AppController
     {
         _shownSig = null;
         _lastRawSig = null;
+        foreach (var live in _live.ToList()) live.Invalidate();
     }
 
-    public void ProviderChanged() => _translator.ClearCache();
+    public void ProviderChanged()
+    {
+        _translator.ClearCache();
+        foreach (var live in _live.ToList()) live.Invalidate();
+    }
 
     public string? LastDetectedLanguage { get; private set; }
 
@@ -292,6 +386,7 @@ public sealed class AppController
     public void ResetCancelHotkey()
     {
         SettingsStore.Update(s => s.CancelHotkey = HotkeyBinding.Key(0x1B, 0));
+        UpdateBindings();
         HotkeyChanged?.Invoke();
     }
 
@@ -328,9 +423,16 @@ public sealed class AppController
         cb?.Invoke(binding);
     }
 
+    private void ShowSameLanguage(RECT area, string target)
+    {
+        SetStatus(StatusKind.Info, Loc.T("status.sameLang"), Loc.F("status.sameLang.msg", Languages.Get(target).NativeName));
+        _toast.Message(area, Loc.T("status.sameLang"), NoticeTime);
+    }
+
     private async void StartJob(bool auto, RECT? area = null, System.Drawing.Bitmap? shot = null)
     {
         var a = area ?? CurrentArea();
+        if (!auto) _toast.Working(a, Loc.T("status.recognizing"));
         if (_busy)
         {
             if (auto) shot?.Dispose();
@@ -364,9 +466,9 @@ public sealed class AppController
             if (detect)
             {
                 src = blocks.Count > 0
-                    ? LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? _ocr.DetectedLanguage
+                    ? LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? Languages.AutoCode
                     : _ocr.DetectedLanguage;
-                LastDetectedLanguage = src;
+                LastDetectedLanguage = Languages.IsAuto(src) ? null : src;
             }
             var tOcr = sw.Elapsed.TotalSeconds;
             if (gen != _gen) return;
@@ -385,15 +487,21 @@ public sealed class AppController
                 _overlay.Hide();
                 if (!auto)
                 {
-                    if (detect && all.Any(b => b.Text.Count(char.IsLetter) >= 2))
-                        SetStatus(StatusKind.Info, Loc.T("status.sameLang"), Loc.F("status.sameLang.msg", Languages.Get(tgt).NativeName));
+                    if (detect && all.Any(b => b.Text.Count(char.IsLetter) >= 2)) ShowSameLanguage(a, tgt);
                     else
+                    {
                         SetStatus(StatusKind.Warning, Loc.T("status.noText"), Loc.T("status.noText.msg"));
+                        _toast.Message(a, Loc.T("status.noText"), NoticeTime);
+                    }
                 }
                 return;
             }
 
-            if (!auto) SetStatus(StatusKind.Working, Loc.T("status.translating"));
+            if (!auto)
+            {
+                SetStatus(StatusKind.Working, Loc.T("status.translating"));
+                _toast.Working(a, Loc.T("status.translating"));
+            }
             var outcome = await _translator.TranslateAsync(blocks.Select(b => b.Text).ToList(), src, tgt, ct);
             if (gen != _gen) return;
             for (int i = 0; i < blocks.Count; i++)
@@ -402,12 +510,22 @@ public sealed class AppController
                 blocks[i].Failed = outcome.Failed[i];
                 blocks[i].Lang = src;
             }
+            if (Languages.IsAuto(src) && TextLayout.IsUnchanged(blocks))
+            {
+                _overlay.Hide();
+                SetStatus(StatusKind.Info, Loc.T("status.nothing"));
+                _toast.Message(a, Loc.T("status.nothing"), NoticeTime);
+                return;
+            }
             if (Settings.Overlay.ShowRomaji) await Task.Run(() => blocks.ForEach(b => _ = b.Reading), ct);
             if (gen != _gen) return;
 
             var monitor = Native.Win32.MonitorOf(a);
             TextLayout.Arrange(blocks, all, a.Width, a.Height, new System.Drawing.RectangleF(monitor.Left - a.Left, monitor.Top - a.Top, monitor.Width, monitor.Height));
+            _shownText = (a, TextLayout.PlainText(blocks));
             _overlay.Show(monitor, a, blocks, clickThrough: auto, Settings.Overlay);
+            if (outcome.Error != null && outcome.Failed.Any(f => f)) _toast.Message(a, outcome.Error, ErrorTime);
+            else _toast.Hide();
 
             var total = sw.Elapsed.TotalSeconds;
             if (outcome.Error != null)
@@ -418,7 +536,7 @@ public sealed class AppController
             else
             {
                 var msg = auto ? outcome.ProviderName : Loc.F("status.done.hint", outcome.ProviderName);
-                if (detect) msg = $"{Languages.Get(src).NativeName} → {Languages.Get(tgt).NativeName} · {msg}";
+                if (detect && !Languages.IsAuto(src)) msg = $"{Languages.Get(src).NativeName} → {Languages.Get(tgt).NativeName} · {msg}";
                 SetStatus(StatusKind.Success, Loc.F("status.done", total), msg);
             }
         }
@@ -428,7 +546,10 @@ public sealed class AppController
         catch (Exception e)
         {
             Log.Error("Перевод", e);
-            if (gen == _gen) SetStatus(StatusKind.Error, Loc.T("status.error"), TranslationService.Describe(e));
+            if (gen != _gen) return;
+            var message = TranslationService.Describe(e);
+            SetStatus(StatusKind.Error, Loc.T("status.error"), message);
+            _toast.Message(a, message, ErrorTime);
         }
         finally
         {

@@ -21,6 +21,12 @@ public sealed class PinnedArea
     public int Width { get; set; }
     public int Height { get; set; }
     public bool Panel { get; set; }
+    public string? Screen { get; set; }
+    public int ScreenX { get; set; }
+    public int ScreenY { get; set; }
+    public int ScreenWidth { get; set; }
+    public int ScreenHeight { get; set; }
+    [JsonIgnore] public bool Paused { get; set; }
 }
 
 public sealed class ScreenRegion
@@ -34,7 +40,7 @@ public sealed class ScreenRegion
 public sealed class AppSettings
 {
     public string SourceLang { get; set; } = Languages.AutoCode;
-    public string TargetLang { get; set; } = "ru";
+    public string TargetLang { get; set; } = Languages.ForCulture(Loc.SystemUiCulture().Name);
     public HotkeyBinding Hotkey { get; set; } = new();
     public HotkeyBinding PinHotkey { get; set; } = HotkeyBinding.Key(0x77, 0x0004);
     public string LiveDisplay { get; set; } = "overlay";
@@ -133,7 +139,7 @@ public static class SettingsStore
         s.OllamaUrl ??= d.OllamaUrl;
         s.CustomUrl ??= "";
         s.Models ??= new();
-        s.PinnedAreas = (s.PinnedAreas ?? new()).Where(a => a != null && a.Width >= 20 && a.Height >= 10).Take(4).ToList();
+        s.PinnedAreas = (s.PinnedAreas ?? new()).Where(a => a != null && a.Width >= 20 && a.Height >= 10).Take(16).ToList();
         s.UiLanguage ??= d.UiLanguage;
         s.Theme ??= d.Theme;
         s.Overlay ??= new OverlayStyle();

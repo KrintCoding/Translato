@@ -133,19 +133,21 @@ public sealed class WindowsOcr
         return true;
     }
 
-    public static long Fingerprint(Bitmap bmp)
+    public static (long Full, long Coarse) Fingerprints(Bitmap bmp) =>
+        (Fingerprint(bmp), Fingerprint(bmp, Math.Max(1, bmp.Width / 96), Math.Max(1, bmp.Height / 64)));
+
+    public static long Fingerprint(Bitmap bmp, int stepX = 1, int stepY = 1)
     {
         var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         try
         {
             long hash = 17;
-            int stepX = Math.Max(1, bmp.Width / 96), stepY = Math.Max(1, bmp.Height / 64);
             unsafe
             {
-                for (int y = 0; y < bmp.Height; y += stepY)
+                for (int y = 0; y < data.Height; y += stepY)
                 {
                     var row = (uint*)((byte*)data.Scan0 + (long)y * data.Stride);
-                    for (int x = 0; x < bmp.Width; x += stepX)
+                    for (int x = 0; x < data.Width; x += stepX)
                         hash = hash * 31 + (row[x] & 0xF0F0F0);
                 }
             }
@@ -213,7 +215,8 @@ public sealed class WindowsOcr
                 added++;
             }
         }
-        var blocks = TextLayout.BuildBlocks(merged, Languages.NoSpaces(ocrLang));
+        var blocks = TextLayout.BuildBlocks(merged, Languages.NoSpaces(ocrLang),
+            rtl: LanguageDetector.ScriptOf(ocrLang) is LanguageDetector.Script.Arabic or LanguageDetector.Script.Hebrew);
         SampleColors(shot, blocks);
         DetectedLanguage = Languages.IsAuto(sourceLang)
             ? LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? ocrLang

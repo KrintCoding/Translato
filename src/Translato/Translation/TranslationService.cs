@@ -7,10 +7,11 @@ public sealed class TranslationOutcome
     public required string[] Texts { get; init; }
     public required bool[] Failed { get; init; }
     public string? Error { get; init; }
+    public bool Quota { get; init; }
     public string ProviderName { get; init; } = "";
 }
 
-public sealed class TranslationService
+public sealed class TranslationService(string freeServer = MyMemoryTranslator.DefaultServer, Func<string, AppSettings, ITranslator>? create = null)
 {
     private readonly TranslationCache _cache = new(3000);
     private readonly TranslationCache _contextCache = new(1000);
@@ -125,6 +126,7 @@ public sealed class TranslationService
         var result = new string[texts.Count];
         var failed = new bool[texts.Count];
         string? error = null;
+        bool quota = false;
         bool useContext = context is { Count: > 0 } && SupportsContext(provider.Id);
         var cache = useContext ? _contextCache : _cache;
         var model = ModelFor(s, provider);
@@ -142,11 +144,11 @@ public sealed class TranslationService
 
         if (todo.Count > 0)
         {
-            string[]? done = null;
+            string?[]? done = null;
             string usedProvider = provider.Id;
             try
             {
-                var translator = Create(provider.Id, s);
+                var translator = (create ?? Create)(provider.Id, s);
                 done = useContext && translator is IContextTranslator withContext
                     ? await withContext.TranslateAsync(todo, src, tgt, context!, ct)
                     : await translator.TranslateAsync(todo, src, tgt, ct);
@@ -154,19 +156,15 @@ public sealed class TranslationService
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 error = $"{provider.Name}: {Describe(e)}";
+                quota = IsQuota(e);
                 Log.Write(error);
-                if (s.FallbackToFree && HasFallback(provider.Id))
+                done = (e as PartialTranslationException)?.Texts;
+                if (done == null && s.FallbackToFree && HasFallback(provider.Id))
                 {
-                    try
-                    {
-                        done = await new MyMemoryTranslator(s.MyMemoryEmail).TranslateAsync(todo, src, tgt, ct);
-                        usedProvider = "mymemory";
-                        error += Loc.T("err.usedFallback");
-                    }
-                    catch (Exception e2) when (e2 is not OperationCanceledException || !ct.IsCancellationRequested)
-                    {
-                        error += $"; MyMemory: {Describe(e2)}";
-                    }
+                    usedProvider = "mymemory";
+                    (done, var failure) = await FallbackAsync(todo, src, tgt, s.MyMemoryEmail, ct);
+                    error += failure == null ? Loc.T("err.usedFallback") : $"; MyMemory: {Describe(failure)}";
+                    quota = quota && failure != null && IsQuota(failure);
                 }
             }
 
@@ -178,7 +176,8 @@ public sealed class TranslationService
             }
             else if (done != null)
             {
-                for (int k = 0; k < todo.Count; k++) map[todo[k]] = done[k];
+                for (int k = 0; k < todo.Count; k++)
+                    if (done[k] is { } text) map[todo[k]] = text;
                 if (usedProvider == provider.Id)
                     lock (_gate)
                     {
@@ -198,7 +197,45 @@ public sealed class TranslationService
             }
         }
 
-        return new TranslationOutcome { Texts = result, Failed = failed, Error = error, ProviderName = provider.Name };
+        return new TranslationOutcome { Texts = result, Failed = failed, Error = error, Quota = quota, ProviderName = provider.Name };
+    }
+
+    private static bool IsQuota(Exception e) => (e is PartialTranslationException p ? p.InnerException : e) is TranslationException { Quota: true };
+
+    private async Task<(string?[] Texts, Exception? Error)> FallbackAsync(List<string> texts, string src, string tgt, string email, CancellationToken ct)
+    {
+        var keys = texts.Select(t => ("mymemory", "", src, tgt, TranslationCache.Normalize(t))).ToArray();
+        var result = new string?[texts.Count];
+        lock (_gate)
+        {
+            for (int i = 0; i < texts.Count; i++)
+                if (_cache.TryGet(keys[i], out var hit)) result[i] = hit;
+        }
+        var missing = Enumerable.Range(0, texts.Count).Where(i => result[i] == null).ToList();
+        if (missing.Count == 0) return (result, null);
+
+        string?[]? fresh = null;
+        Exception? error = null;
+        try
+        {
+            fresh = await new MyMemoryTranslator(email, freeServer).TranslateAsync(missing.Select(i => texts[i]).ToList(), src, tgt, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            error = e;
+            fresh = (e as PartialTranslationException)?.Texts;
+        }
+        if (fresh != null)
+            lock (_gate)
+            {
+                for (int k = 0; k < missing.Count; k++)
+                {
+                    if (fresh[k] is not { } text) continue;
+                    result[missing[k]] = text;
+                    _cache.Set(keys[missing[k]], text);
+                }
+            }
+        return (result, error);
     }
 
     public static async Task<string> TestAsync(string providerId, CancellationToken ct)
@@ -212,6 +249,7 @@ public sealed class TranslationService
     public static string Describe(Exception e) => Secrets.Redact(e switch
     {
         TranslationException t => t.Message,
+        PartialTranslationException p => Describe(p.InnerException!),
         TaskCanceledException => Loc.T("err.timeout"),
         HttpRequestException { InnerException: System.Net.Sockets.SocketException
         {

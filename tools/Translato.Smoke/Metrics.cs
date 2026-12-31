@@ -79,7 +79,7 @@ public static class Metrics
         {
             var b = l.B;
             double truthPx = TruthFor(b, truth);
-            using var format = (StringFormat)FormatM.Invoke(null, [b.Align])!;
+            using var format = (StringFormat)FormatM.Invoke(null, [b.Align, l.Text, b.Lines > 1])!;
             using var font = new Font(family, l.Size, fstyle, GraphicsUnit.Pixel);
             float tw = l.Rect.Width - 2 * l.PadX + 2;
             g.MeasureString(l.Text, font, new SizeF(tw, l.Ms.Height + 2), format, out int chars, out _);

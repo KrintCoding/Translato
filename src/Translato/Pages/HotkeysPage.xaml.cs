@@ -64,6 +64,8 @@ public sealed partial class HotkeysPage : Page
 
         var cancel = s.CancelHotkey;
         bool isDefault = cancel is { Kind: "key", Vk: 0x1B, Mods: 0 };
+        DismissKeyText.Text = $"{Loc.T("hk.dismiss.key")} / {InputHook.Describe(cancel)}";
+        CopyKeyText.Text = AppController.CopyHotkeyName;
         CancelKeyText.Text = _listeningFor == 2 ? "…" : InputHook.Describe(cancel);
         CancelHint.Text = Loc.T(_listeningFor == 2 ? "hk.cancel.listening" : "hk.cancel.desc");
         ChangeCancelButton.Content = Loc.T(_listeningFor == 2 ? "common.cancel" : "hk.change");

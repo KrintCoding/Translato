@@ -27,6 +27,12 @@ jobs:
         shell: pwsh
         run: ./tools/get-ocr-models.ps1
 
+      - name: Build smoke tests
+        run: dotnet build tools/Translato.Smoke -c Release
+
+      - name: Self-tests
+        run: dotnet run --project tools/Translato.Smoke -c Release --no-build -- --selftest
+
       - name: Version from tag
         id: ver
         shell: pwsh

@@ -81,6 +81,7 @@ public partial class App : Application
 
         _tray = new TrayIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         _tray.OpenRequested += ShowMainWindow;
+        _tray.DisplaysChanged += AppController.Instance.OnDisplaysChanged;
         _tray.MenuRequested += () =>
         {
             if (_trayMenu == null)
@@ -133,6 +134,12 @@ public partial class App : Application
         MainWindow.BringToFront();
     }
 
+    private void ShowUpdate()
+    {
+        ShowMainWindow();
+        MainWindow?.OfferUpdate(again: true);
+    }
+
     public static new App Current => (App)Application.Current;
 
     private async Task CheckUpdatesQuietlyAsync()
@@ -151,12 +158,12 @@ public partial class App : Application
                 {
                     if (Updates.IsPerMachine)
                     {
-                        _tray?.ShowBalloon(Loc.T("upd.title"), Loc.F("upd.found", info.Version));
+                        _tray?.ShowBalloon(Loc.T("upd.title"), Loc.F("upd.found", info.Version), ShowUpdate);
                     }
                     else
                     {
                         await Updates.DownloadForNextStartAsync(info);
-                        _tray?.ShowBalloon(Loc.T("upd.ready.title"), Loc.F("upd.ready.text", info.Version));
+                        _tray?.ShowBalloon(Loc.T("upd.ready.title"), Loc.F("upd.ready.text", info.Version), ShowUpdate);
                     }
                 }
             }
@@ -191,7 +198,7 @@ public partial class App : Application
     {
         if (SettingsStore.Current.FirstRunDone) return;
         SettingsStore.Update(s => s.FirstRunDone = true);
-        _tray?.ShowBalloon(Loc.T("tray.balloon.title"), Loc.F("tray.balloon.text", AppController.Instance.HotkeyName));
+        _tray?.ShowBalloon(Loc.T("tray.balloon.title"), Loc.F("tray.balloon.text", AppController.Instance.HotkeyName), ShowMainWindow);
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]

@@ -62,7 +62,7 @@ public static class Loc
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     private static extern ushort GetUserDefaultUILanguage();
 
-    private static CultureInfo SystemUiCulture()
+    public static CultureInfo SystemUiCulture()
     {
         try
         {

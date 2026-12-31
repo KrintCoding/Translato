@@ -3,7 +3,7 @@ namespace Translato.Core;
 public sealed class LineHistory(int maxLines = 3, int maxChars = 600)
 {
     private readonly List<string> _lines = [];
-    private string _langs = "";
+    private string _source = Languages.AutoCode, _target = "";
 
     public IReadOnlyList<string> Lines => _lines;
 
@@ -11,12 +11,10 @@ public sealed class LineHistory(int maxLines = 3, int maxChars = 600)
 
     public List<string> ContextFor(string text, string src, string tgt)
     {
-        var langs = src + "|" + tgt;
-        if (langs != _langs)
-        {
-            _lines.Clear();
-            _langs = langs;
-        }
+        bool known = !Languages.IsAuto(src);
+        if (tgt != _target || (known && !Languages.IsAuto(_source) && src != _source)) _lines.Clear();
+        _target = tgt;
+        if (known) _source = src;
         var current = Flatten(text);
         return _lines.Where(h => !current.StartsWith(h, StringComparison.Ordinal) && !TextLayout.Similar(current, h)).ToList();
     }

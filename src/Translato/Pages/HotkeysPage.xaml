@@ -89,9 +89,19 @@
                         <FontIcon Glyph="&#xE8B0;" />
                     </controls:SettingsCard.HeaderIcon>
                     <TextBlock
+                        x:Name="DismissKeyText"
                         VerticalAlignment="Center"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="{l:Tr K=hk.dismiss.key}" />
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Description="{l:Tr K=hk.copy.desc}" Header="{l:Tr K=hk.copy}">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8C8;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <TextBlock
+                        x:Name="CopyKeyText"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Header="{l:Tr K=hk.cancel}">

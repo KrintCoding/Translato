@@ -206,7 +206,7 @@ async Task<(Bitmap, SceneMetric)> Process(Bitmap image, List<TextBlock> all, str
     var sw = Stopwatch.StartNew();
     var blocks = TextLayout.ToTranslate(all, source, target);
     if (Languages.IsAuto(source))
-        source = LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? ocr.DetectedLanguage;
+        source = LanguageDetector.Detect(string.Join("\n", blocks.Select(b => b.Text))) ?? Languages.AutoCode;
     var texts = blocks.Select(b => b.Text).ToList();
     var outcome = fake
         ? new TranslationOutcome { Texts = texts.Select(t => Fake.Translate(t, source, target)).ToArray(), Failed = new bool[blocks.Count], ProviderName = "fake" }

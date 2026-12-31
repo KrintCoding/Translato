@@ -10,6 +10,7 @@ namespace Translato.Native;
 public sealed class OverlayWindow : NativeWindow
 {
     public event Action? Dismissed;
+    public event Action? ShownChanged;
 
     public bool IsShown { get; private set; }
 
@@ -26,6 +27,7 @@ public sealed class OverlayWindow : NativeWindow
         if (!IsShown) return;
         ShowWindow(Handle, SW_HIDE);
         IsShown = false;
+        ShownChanged?.Invoke();
     }
 
     public void Show(RECT monitor, RECT area, IReadOnlyList<TextBlock> blocks, bool clickThrough, OverlayStyle style) =>
@@ -77,7 +79,9 @@ public sealed class OverlayWindow : NativeWindow
             ReleaseDC(IntPtr.Zero, screenDc);
         }
         SetWindowPos(Handle, HWND_TOPMOST, monitor.Left, monitor.Top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        if (IsShown) return;
         IsShown = true;
+        ShownChanged?.Invoke();
     }
 
     public static void RenderLabels(Graphics g, IEnumerable<TextBlock> blocks, int ox, int oy, OverlayStyle style)
@@ -489,7 +493,7 @@ public sealed class OverlayWindow : NativeWindow
             };
             float wrap = (float)Math.Max(room, b.Width) - 2 * l.PadX;
             float size = Math.Max(Math.Min(l.Base, 11), l.Base * scale), small = Math.Min(size, Math.Max(10f, size * 0.8f));
-            using var format = LabelFormat(b.Align);
+            using var format = LabelFormat(b.Align, l.Text);
             using var font = new Font(family, size, mainStyle, GraphicsUnit.Pixel);
             using var smallFont = new Font(family, small, smallStyle, GraphicsUnit.Pixel);
             if (l.Text.Split(' ').Any(w => g.MeasureString(w, font, 100000, format).Width > wrap)) return null;
@@ -608,7 +612,7 @@ public sealed class OverlayWindow : NativeWindow
                 var l = labels[i];
                 float size = l.Size * scale, width = union.Right - l.Rect.Left - 2 * l.PadX + 2;
                 using (var font = new Font(family, size, FontRegistry.SafeStyle(family, style.Bold ? FontStyle.Bold : FontStyle.Regular), GraphicsUnit.Pixel))
-                using (var format = LabelFormat(l.B.Align))
+                using (var format = LabelFormat(l.B.Align, l.Text))
                     l = l with { Size = size, Ms = g.MeasureString(l.Text, font, new SizeF(width, 100000), format) };
                 l = l with { Rect = l.Rect with { Width = width + 2 * l.PadX - 2 } };
                 texts[i] = l;
@@ -621,7 +625,7 @@ public sealed class OverlayWindow : NativeWindow
                 if (!wanted(l) || Caption(l)) continue;
                 float small = Math.Min(size, Math.Max(ratio > 0.7f ? 10.5f : 9.5f, size * ratio));
                 using var smallFont = new Font(family, small, fontStyle, GraphicsUnit.Pixel);
-                using var smallFormat = LabelFormat(l.B.Align);
+                using var smallFormat = LabelFormat(l.B.Align, l.B.Source(style));
                 originals[i] = (small, g.MeasureString(l.B.Source(style), smallFont, new SizeF(width, 100000), smallFormat));
                 content += originals[i].Ms.Height;
             }
@@ -631,7 +635,7 @@ public sealed class OverlayWindow : NativeWindow
             {
                 float small = originals.Values.Min(o => o.Size);
                 using var smallFont = new Font(family, small, fontStyle, GraphicsUnit.Pixel);
-                using var smallFormat = LabelFormat(texts[column[0]].B.Align);
+                using var smallFormat = LabelFormat(texts[column[0]].B.Align, together);
                 var all = g.MeasureString(together, smallFont, new SizeF(room, 100000), smallFormat);
                 gap = small * 0.8f;
                 content += all.Height + gap - originals.Values.Sum(o => o.Ms.Height);
@@ -700,7 +704,7 @@ public sealed class OverlayWindow : NativeWindow
         var family = FontRegistry.Get(style.FontFamily);
         SizeF ms;
         using (var font = new Font(family, size, FontRegistry.SafeStyle(family, FontStyle.Regular), GraphicsUnit.Pixel))
-        using (var format = LabelFormat(main.B.Align))
+        using (var format = LabelFormat(main.B.Align, text))
             ms = g.MeasureString(text, font, new SizeF(union.Width - 2 * main.PadX + 2, 100000), format);
 
         float need = members.Count == 1
@@ -773,11 +777,15 @@ public sealed class OverlayWindow : NativeWindow
         };
     }
 
-    private static StringFormat LabelFormat(TextAlign align)
+    private static StringFormat LabelFormat(TextAlign align, string text, bool paragraph = false)
     {
         var format = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.None };
         format.FormatFlags &= ~StringFormatFlags.NoWrap;
-        format.Alignment = align switch { TextAlign.Right => StringAlignment.Far, TextAlign.Center => StringAlignment.Center, _ => StringAlignment.Near };
+        bool rtl = TextLayout.IsRightToLeft(text);
+        if (rtl) format.FormatFlags |= StringFormatFlags.DirectionRightToLeft;
+        format.Alignment = align == TextAlign.Center ? StringAlignment.Center
+            : rtl ? (paragraph || align == TextAlign.Right ? StringAlignment.Near : StringAlignment.Far)
+            : align == TextAlign.Right ? StringAlignment.Far : StringAlignment.Near;
         return format;
     }
 
@@ -813,7 +821,7 @@ public sealed class OverlayWindow : NativeWindow
         double maxH = maxHeight ?? Math.Max(b.RoomDown + grow, bh);
 
         var text = string.IsNullOrWhiteSpace(b.Translation) ? b.Text : b.Translation;
-        using var format = LabelFormat(b.Align);
+        using var format = LabelFormat(b.Align, text);
 
         Font font = new(family, size, style, GraphicsUnit.Pixel);
         void Resize(float s)
@@ -895,7 +903,7 @@ public sealed class OverlayWindow : NativeWindow
         var ms = l.Ms;
         var family = FontRegistry.Get(st.FontFamily);
         var style = FontRegistry.SafeStyle(family, st.Bold ? FontStyle.Bold : FontStyle.Regular);
-        using var format = LabelFormat(b.Align);
+        using var format = LabelFormat(b.Align, l.Text, paragraph: b.Lines > 1);
         using var font = new Font(family, size, style, GraphicsUnit.Pixel);
 
         var back = OverlayStyle.ParseColor(st.BackColor, Color.FromArgb(0x1C, 0x1C, 0x1F));
@@ -931,7 +939,7 @@ public sealed class OverlayWindow : NativeWindow
         if (l.Original == null) return;
         using var originalFont = new Font(family, l.OriginalSize, FontRegistry.SafeStyle(family, FontStyle.Regular), GraphicsUnit.Pixel);
         var dim = outline > 0 || alpha < 128 ? Blend(fore, OverlayStyle.ParseColor(st.OutlineColor, Color.Black), 0.2f) : Blend(fore, back, 0.18f);
-        using var originalFormat = LabelFormat(l.OriginalAlign);
+        using var originalFormat = LabelFormat(l.OriginalAlign, l.Original, paragraph: b.Lines > 1);
         if (l.DividerY > 0)
         {
             using var line = new Pen(Color.FromArgb(90, dim), 1);
